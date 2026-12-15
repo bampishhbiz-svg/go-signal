@@ -422,7 +422,7 @@ function openSettings(){
     </div>
     <div class="glass card"><h3>ℹ️ Nota</h3><div class="sub">Harga live hanya bergerak masa market US buka (10:30 malam - 5 pagi waktu Malaysia; 9:30 malam masa summer AS). Signal, entry & cut loss dikira semula setiap 5 minit; harga live tunjuk kedudukan semasa vs pelan.</div></div>`;
   $("#close").onclick = closeSheet;
-  $("#fhSave").onclick = () => { localStorage.setItem("gs_fh", $("#fhKey").value.trim()); liveConnect();
+  $("#fhSave").onclick = async () => { $("#fhMsg").textContent = "Menguji key…"; localStorage.setItem("gs_fh", await pickKey($("#fhKey").value.trim())); liveConnect();
     $("#fhMsg").textContent = "Disimpan. Tengok lencana LIVE kat atas."; };
 }
 $("#setBtn").onclick = openSettings;
