@@ -1,15 +1,15 @@
 {
- "dikemaskini": "2026-12-15T16:45+00:00",
+ "dikemaskini": "2026-12-15T17:12+00:00",
  "saham": [
   {
    "ticker": "AAPL",
    "nama": "Apple",
    "tarikh": "2026-12-15",
-   "harga": 330.008,
-   "ubah%": -0.8,
+   "harga": 329.505,
+   "ubah%": -0.95,
    "signal": "HOLD",
    "skor": 1,
-   "rsi": 34.5,
+   "rsi": 34.2,
    "sebab": "atas MA200 (uptrend)",
    "sparkline": [
     339.492,
@@ -71,18 +71,18 @@
     341.43,
     338.65,
     332.67,
-    330.008
+    329.505
    ]
   },
   {
    "ticker": "AMZN",
    "nama": "Amazon",
    "tarikh": "2026-12-15",
-   "harga": 254.31,
-   "ubah%": 0.41,
+   "harga": 253.84,
+   "ubah%": 0.22,
    "signal": "HOLD",
    "skor": 1,
-   "rsi": 48.4,
+   "rsi": 48.0,
    "sebab": "atas MA200 (uptrend)",
    "sparkline": [
     254.98,
@@ -144,18 +144,18 @@
     249.89,
     252.39,
     253.28,
-    254.31
+    253.84
    ]
   },
   {
    "ticker": "META",
    "nama": "Meta",
    "tarikh": "2026-12-15",
-   "harga": 671.56,
-   "ubah%": 1.88,
+   "harga": 670.845,
+   "ubah%": 1.78,
    "signal": "HOLD",
    "skor": 1,
-   "rsi": 57.2,
+   "rsi": 57.1,
    "sebab": "atas MA200 (uptrend)",
    "sparkline": [
     736.037,
@@ -217,18 +217,18 @@
     648.844,
     686.815,
     659.14,
-    671.56
+    670.845
    ]
   },
   {
    "ticker": "PLTR",
    "nama": "Palantir",
    "tarikh": "2026-12-15",
-   "harga": 180.035,
-   "ubah%": 2.36,
+   "harga": 180.37,
+   "ubah%": 2.55,
    "signal": "HOLD",
    "skor": 1,
-   "rsi": 53.3,
+   "rsi": 53.5,
    "sebab": "atas MA200 (uptrend)",
    "sparkline": [
     184.99,
@@ -290,18 +290,18 @@
     180.87,
     179.83,
     175.89,
-    180.035
+    180.37
    ]
   },
   {
    "ticker": "MSFT",
    "nama": "Microsoft",
    "tarikh": "2026-12-15",
-   "harga": 426.325,
-   "ubah%": -0.44,
+   "harga": 424.987,
+   "ubah%": -0.75,
    "signal": "HOLD",
    "skor": -1,
-   "rsi": 28.7,
+   "rsi": 28.4,
    "sebab": "bawah MA200 (downtrend)",
    "sparkline": [
     497.04,
@@ -363,18 +363,18 @@
     441.6,
     439.91,
     428.19,
-    426.325
+    424.987
    ]
   },
   {
    "ticker": "GOOGL",
    "nama": "Alphabet",
    "tarikh": "2026-12-15",
-   "harga": 265.86,
-   "ubah%": -0.27,
+   "harga": 265.365,
+   "ubah%": -0.46,
    "signal": "HOLD",
    "skor": -1,
-   "rsi": 35.7,
+   "rsi": 35.5,
    "sebab": "bawah MA200 (downtrend)",
    "sparkline": [
     350.889,
@@ -436,18 +436,18 @@
     271.98,
     268.85,
     266.59,
-    265.86
+    265.365
    ]
   },
   {
    "ticker": "NVDA",
    "nama": "Nvidia",
    "tarikh": "2026-12-15",
-   "harga": 121.341,
-   "ubah%": -1.84,
+   "harga": 121.75,
+   "ubah%": -1.51,
    "signal": "HOLD",
    "skor": -1,
-   "rsi": 30.2,
+   "rsi": 30.4,
    "sebab": "bawah MA200 (downtrend)",
    "sparkline": [
     228.505,
@@ -509,18 +509,18 @@
     125.57,
     127.53,
     123.62,
-    121.341
+    121.75
    ]
   },
   {
    "ticker": "AMD",
    "nama": "AMD",
    "tarikh": "2026-12-15",
-   "harga": 412.61,
-   "ubah%": 1.01,
+   "harga": 415.942,
+   "ubah%": 1.82,
    "signal": "HOLD",
    "skor": -1,
-   "rsi": 42.5,
+   "rsi": 43.1,
    "sebab": "bawah MA200 (downtrend)",
    "sparkline": [
     623.77,
@@ -582,18 +582,18 @@
     407.45,
     420.28,
     408.5,
-    412.61
+    415.942
    ]
   },
   {
    "ticker": "TSLA",
    "nama": "Tesla",
    "tarikh": "2026-12-15",
-   "harga": 368.37,
-   "ubah%": 1.6,
+   "harga": 369.19,
+   "ubah%": 1.83,
    "signal": "HOLD",
    "skor": -1,
-   "rsi": 46.2,
+   "rsi": 46.5,
    "sebab": "bawah MA200 (downtrend)",
    "sparkline": [
     378.9,
@@ -655,18 +655,18 @@
     347.87,
     349.17,
     362.57,
-    368.37
+    369.19
    ]
   },
   {
    "ticker": "AVGO",
    "nama": "Broadcom",
    "tarikh": "2026-12-15",
-   "harga": 354.06,
-   "ubah%": 1.71,
+   "harga": 355.32,
+   "ubah%": 2.07,
    "signal": "HOLD",
    "skor": -1,
-   "rsi": 58.1,
+   "rsi": 58.5,
    "sebab": "bawah MA200 (downtrend)",
    "sparkline": [
     364.54,
@@ -728,15 +728,15 @@
     322.66,
     350.8,
     348.12,
-    354.06
+    355.32
    ]
   },
   {
    "ticker": "NFLX",
    "nama": "Netflix",
    "tarikh": "2026-12-15",
-   "harga": 58.405,
-   "ubah%": -1.69,
+   "harga": 58.415,
+   "ubah%": -1.67,
    "signal": "HOLD",
    "skor": -1,
    "rsi": 41.1,
@@ -801,18 +801,18 @@
     59.99,
     61.89,
     59.41,
-    58.405
+    58.415
    ]
   },
   {
    "ticker": "SPY",
    "nama": "S&P 500 ETF",
    "tarikh": "2026-12-15",
-   "harga": 694.66,
-   "ubah%": -0.4,
+   "harga": 693.925,
+   "ubah%": -0.5,
    "signal": "HOLD",
    "skor": -1,
-   "rsi": 33.2,
+   "rsi": 33.0,
    "sebab": "bawah MA200 (downtrend)",
    "sparkline": [
     773.38,
@@ -874,18 +874,18 @@
     703.5,
     705.29,
     697.43,
-    694.66
+    693.925
    ]
   },
   {
    "ticker": "QQQ",
    "nama": "Nasdaq 100 ETF",
    "tarikh": "2026-12-15",
-   "harga": 633.9,
-   "ubah%": 0.33,
+   "harga": 633.5,
+   "ubah%": 0.27,
    "signal": "SELL",
    "skor": -2,
-   "rsi": 41.5,
+   "rsi": 41.3,
    "sebab": "MACD cross bawah; bawah MA200 (downtrend)",
    "sparkline": [
     747.46,
@@ -947,7 +947,7 @@
     632.6,
     640.57,
     631.8,
-    633.9
+    633.5
    ]
   }
  ]
