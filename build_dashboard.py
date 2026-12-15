@@ -194,16 +194,43 @@ def make_notes(t, tfs, stats, conf, mood):
 
 
 # ---------- News BM ----------
-def _translator():
-    try:
-        from deep_translator import GoogleTranslator
-        return GoogleTranslator(source="auto", target="ms")
-    except Exception as e:
-        print(f"[news] translator tak ada: {e}")
-        return None
+def translate_batch(texts):
+    """Terjemah banyak ayat sekali gus ke BM (Google gtx endpoint, satu request per ~3500 aksara)."""
+    import requests
+    out, chunk, size = {}, [], 0
+
+    def flush(ch):
+        if not ch:
+            return
+        try:
+            r = requests.post("https://translate.googleapis.com/translate_a/single",
+                              params={"client": "gtx", "sl": "auto", "tl": "ms", "dt": "t"},
+                              data={"q": "\n".join(ch)}, timeout=20)
+            r.raise_for_status()
+            joined = "".join(seg[0] for seg in r.json()[0] if seg and seg[0])
+            parts = joined.split("\n")
+            if len(parts) == len(ch):
+                out.update({src: dst.strip() for src, dst in zip(ch, parts)})
+            else:
+                print(f"[news] bilangan baris tak sepadan ({len(parts)} vs {len(ch)})")
+        except Exception as e:
+            print(f"[news] terjemah gagal: {e}")
+        time.sleep(0.5)
+
+    for t in texts:
+        t = " ".join(t.split())
+        if not t:
+            continue
+        if size + len(t) > 3500:
+            flush(chunk)
+            chunk, size = [], 0
+        chunk.append(t)
+        size += len(t) + 1
+    flush(chunk)
+    return out
 
 
-def fetch_news(ticker, tr, cache):
+def fetch_news(ticker):
     items = []
     try:
         raw = yf.Ticker(ticker).get_news(count=NEWS_PER_STOCK)
@@ -212,23 +239,28 @@ def fetch_news(ticker, tr, cache):
         return items
     for a in raw or []:
         c = a.get("content", a)
-        title = c.get("title") or ""
+        title = " ".join((c.get("title") or "").split())
         if not title:
             continue
-        summ = (c.get("summary") or "")[:280]
+        summ = " ".join((c.get("summary") or "")[:280].split())
         url = ((c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url")
                or c.get("link", ""))
         src = (c.get("provider") or {}).get("displayName") or c.get("publisher", "")
         when = c.get("pubDate") or c.get("displayTime") or ""
-        if title not in cache and tr:
-            try:
-                cache[title] = {"t": tr.translate(title), "s": tr.translate(summ) if summ else ""}
-                time.sleep(0.2)
-            except Exception as e:
-                print(f"[news] terjemah gagal: {e}")
-        bm = cache.get(title, {"t": title, "s": summ})
-        items.append({"tajuk": bm["t"], "ringkas": bm["s"], "asal": title, "sumber": src, "masa": when, "url": url})
+        items.append({"tajuk": title, "ringkas": summ, "asal": title, "sumber": src, "masa": when, "url": url})
     return items
+
+
+def apply_bm(news_by_ticker, cache):
+    todo = {x for items in news_by_ticker.values() for n in items for x in (n["asal"], n["ringkas"])
+            if x and x not in cache}
+    if todo:
+        cache.update(translate_batch(sorted(todo)))
+        print(f"[news] {len(todo)} ayat diterjemah")
+    for items in news_by_ticker.values():
+        for n in items:
+            n["tajuk"] = cache.get(n["asal"], n["asal"])
+            n["ringkas"] = cache.get(n["ringkas"], n["ringkas"])
 
 
 def market_mood(daily):
@@ -305,9 +337,8 @@ def main():
     stamp_f = OUT / "news_stamp.txt"
     last_news = float(stamp_f.read_text()) if stamp_f.exists() else 0
     do_news = time.time() - last_news > NEWS_EVERY_MIN * 60
-    tr = _translator() if do_news else None
 
-    rows = []
+    rows, details = [], {}
     for t in tickers:
         tfs = per[t]
         if not tfs.get("1H"):
@@ -329,18 +360,24 @@ def main():
         row["trend_skor"] = round(max(row["ubah%"], 0) * min(max(row["rvol"] or 0.5, 0.5), 6) + conf * 10, 2)
         rows.append(row)
 
+        details[t] = {"ticker": t, "nama": row["nama"], "meta": meta[t], "stats": stats, "tf": tfs,
+                      "checklist": checks, "keyakinan": conf, "nota": notes}
+
+    news_by = {}
+    for t in details:
         f = OUT / f"{t}.json"
-        old_news = []
+        old = []
         if f.exists():
             try:
-                old_news = json.loads(f.read_text()).get("news", [])
+                old = json.loads(f.read_text()).get("news", [])
             except Exception:
                 pass
-        news = fetch_news(t, tr, cache) if do_news else old_news
-        f.write_text(json.dumps({
-            "ticker": t, "nama": row["nama"], "meta": meta[t], "stats": stats, "tf": tfs,
-            "checklist": checks, "keyakinan": conf, "nota": notes, "news": news or old_news,
-        }, ensure_ascii=False, separators=(",", ":")))
+        news_by[t] = (fetch_news(t) if do_news else []) or old
+    if do_news:
+        apply_bm(news_by, cache)
+    for t, dct in details.items():
+        dct["news"] = news_by.get(t, [])
+        (OUT / f"{t}.json").write_text(json.dumps(dct, ensure_ascii=False, separators=(",", ":")))
 
     trending = sorted(rows, key=lambda r: r["trend_skor"], reverse=True)[:C.TRENDING_TOP]
     summary = {
