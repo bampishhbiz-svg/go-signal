@@ -1,22 +1,26 @@
 name: Dashboard live
 
+# Satu job berjalan sepanjang sesi market dan kemaskini data lebih kurang setiap 7 minit
+# (GitHub Pages hadkan ~10 deploy sejam). Jadual cron di bawah cuma untuk MULAKAN loop;
+# kalau loop dah jalan, run baru akan beratur dan keluar sendiri bila market tutup.
 on:
   schedule:
-    # Setiap 5 minit masa market US buka (13:00-21:00 UTC = 9 malam - 5 pagi waktu Malaysia)
-    - cron: "*/5 13-20 * * 1-5"
-    - cron: "5 21 * * 1-5"
+    - cron: "20 13 * * 1-5"   # 9:20 pagi NY (musim panas AS)
+    - cron: "20 14 * * 1-5"   # 9:20 pagi NY (musim sejuk AS)
+    - cron: "*/30 14-20 * * 1-5"  # sandaran kalau jadual atas lambat
   workflow_dispatch: {}
 
 permissions:
   contents: write
 
 concurrency:
-  group: data-push
+  group: dashboard-loop
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,18 +28,28 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Jana data dashboard
+      - name: Loop kemaskini sepanjang market buka
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://bampishhbiz-svg.github.io/go-signal/' }}
-        run: python build_dashboard.py --alert
-      - name: Simpan data
+          CYCLE_SECONDS: "420"
         run: |
           git config user.name "signal-bot"
           git config user.email "signal-bot@users.noreply.github.com"
-          git add docs/data
-          git diff --cached --quiet && exit 0
-          git commit -m "Data $(date -u +%F' '%H:%M)"
-          git pull --rebase -X theirs origin main || true
-          git push
+          end=$((SECONDS + 20400))   # ~5j40m, bawah had 6 jam
+          while true; do
+            start=$SECONDS
+            python build_dashboard.py --alert || echo "build gagal, cuba lagi"
+            git add docs/data
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Data $(date -u +%F' '%H:%M)"
+              git pull -q --rebase -X theirs origin main || true
+              git push -q || echo "push gagal"
+            fi
+            hm=$(TZ=America/New_York date +%H%M); dow=$(TZ=America/New_York date +%u)
+            if [ "$dow" -gt 5 ] || [ "$hm" -lt 925 ] || [ "$hm" -gt 1605 ]; then echo "Market tutup, berhenti."; break; fi
+            if [ $SECONDS -gt $end ]; then echo "Had masa, berhenti."; break; fi
+            wait=$((CYCLE_SECONDS - (SECONDS - start)))
+            [ $wait -gt 0 ] && sleep $wait
+          done
