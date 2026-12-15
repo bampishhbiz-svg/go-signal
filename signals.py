@@ -1,0 +1,44 @@
+"""Gabung beberapa indikator jadi satu skor. Skor tinggi = bullish, rendah = bearish."""
+import pandas as pd
+import config as C
+
+
+def _cross_up(a, b):
+    return (a > b) & (a.shift(1) <= b.shift(1))
+
+
+def _cross_down(a, b):
+    return (a < b) & (a.shift(1) >= b.shift(1))
+
+
+def score(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    s = pd.Series(0, index=df.index, dtype=int)
+    reasons = pd.Series("", index=df.index, dtype=object)
+
+    def add(mask, pts, label):
+        nonlocal s, reasons
+        mask = mask.fillna(False)
+        s = s + mask.astype(int) * pts
+        reasons = reasons.where(~mask, reasons + label + "; ")
+
+    add(_cross_up(df["ma_fast"], df["ma_slow"]), 2, f"MA{C.MA_FAST} potong atas MA{C.MA_SLOW}")
+    add(_cross_down(df["ma_fast"], df["ma_slow"]), -2, f"MA{C.MA_FAST} potong bawah MA{C.MA_SLOW}")
+    add(_cross_up(df["macd"], df["macd_signal"]), 1, "MACD cross atas")
+    add(_cross_down(df["macd"], df["macd_signal"]), -1, "MACD cross bawah")
+    add(_cross_up(df["rsi"], pd.Series(C.RSI_OVERSOLD, index=df.index)), 1, "RSI keluar oversold")
+    add(_cross_down(df["rsi"], pd.Series(C.RSI_OVERBOUGHT, index=df.index)), -1, "RSI keluar overbought")
+    add(df["Close"] > df["ma_trend"], 1, f"atas MA{C.MA_TREND} (uptrend)")
+    add(df["Close"] < df["ma_trend"], -1, f"bawah MA{C.MA_TREND} (downtrend)")
+
+    up_day = df["Close"] > df["Close"].shift(1)
+    spike = df["vol_ratio"] >= C.VOLUME_SPIKE
+    add(spike & up_day, 1, "volume spike naik")
+    add(spike & ~up_day, -1, "volume spike turun")
+
+    df["score"] = s
+    df["reasons"] = reasons.str.rstrip("; ")
+    df["signal"] = "HOLD"
+    df.loc[df["score"] >= C.BUY_SCORE, "signal"] = "BUY"
+    df.loc[df["score"] <= C.SELL_SCORE, "signal"] = "SELL"
+    return df

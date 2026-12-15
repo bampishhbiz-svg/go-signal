@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Signal Saham</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1115">
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --text:#e8eaed; --mute:#8b919c; --buy:#22c55e; --sell:#ef4444; --hold:#6b7280; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 -apple-system, system-ui, sans-serif;
+         padding: env(safe-area-inset-top) 14px 30px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; padding:16px 2px 10px; }
+  h1 { font-size:20px; margin:0; }
+  .upd { color:var(--mute); font-size:12px; }
+  .tabs { display:flex; gap:8px; margin:6px 0 14px; }
+  .tabs button { flex:1; background:var(--card); color:var(--mute); border:0; border-radius:10px; padding:9px; font-size:14px; }
+  .tabs button.on { color:var(--text); outline:1px solid #333a46; }
+  .card { background:var(--card); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .tk { font-weight:600; } .nm { color:var(--mute); font-size:12px; }
+  .px { text-align:right; } .chg { font-size:12px; }
+  .pill { font-size:12px; font-weight:700; padding:3px 9px; border-radius:99px; color:#000; }
+  .BUY { background:var(--buy); } .SELL { background:var(--sell); } .HOLD { background:var(--hold); color:#fff; }
+  .why { color:var(--mute); font-size:12px; margin-top:6px; }
+  svg { display:block; }
+  .foot { color:var(--mute); font-size:11px; text-align:center; margin-top:18px; }
+  .up { color:var(--buy); } .dn { color:var(--sell); }
+</style>
+</head>
+<body>
+<header><h1>📊 Signal Saham</h1><span class="upd" id="upd">memuat…</span></header>
+<div class="tabs">
+  <button class="on" data-f="ALL">Semua</button><button data-f="BUY">BUY</button><button data-f="SELL">SELL</button>
+</div>
+<main id="list"></main>
+<p class="foot">Data Yahoo Finance, scan lepas pasaran tutup. Bukan nasihat kewangan.</p>
+<script>
+let data = [], filt = "ALL";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function spark(p, sig) {
+  if (!p || p.length < 2) return "";
+  const w = 90, h = 30, lo = Math.min(...p), hi = Math.max(...p), r = hi - lo || 1;
+  const pts = p.map((v, i) => `${(i / (p.length - 1) * w).toFixed(1)},${(h - (v - lo) / r * h).toFixed(1)}`).join(" ");
+  const col = p.at(-1) >= p[0] ? "var(--buy)" : "var(--sell)";
+  return `<svg width="${w}" height="${h}"><polyline fill="none" stroke="${col}" stroke-width="1.6" points="${pts}"/></svg>`;
+}
+function render() {
+  const rows = data.filter(s => filt === "ALL" || s.signal === filt);
+  document.getElementById("list").innerHTML = rows.length ? rows.map(s => `
+    <div class="card">
+      <div class="row">
+        <div><div class="tk">${esc(s.nama)}</div><div class="nm">${esc(s.ticker)} · skor ${s.skor > 0 ? "+" : ""}${s.skor} · RSI ${s.rsi}</div></div>
+        ${spark(s.sparkline)}
+        <div class="px"><div>${s.harga}</div><div class="chg ${s["ubah%"] >= 0 ? "up" : "dn"}">${s["ubah%"] >= 0 ? "+" : ""}${s["ubah%"]}%</div></div>
+        <span class="pill ${s.signal}">${s.signal}</span>
+      </div>
+      ${s.sebab ? `<div class="why">${esc(s.sebab)}</div>` : ""}
+    </div>`).join("") : `<div class="card nm">Takde saham dalam kategori ni.</div>`;
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); filt = b.dataset.f; render();
+});
+fetch("signals.json?t=" + Date.now()).then(r => r.json()).then(j => {
+  data = j.saham || [];
+  document.getElementById("upd").textContent = "kemaskini " + new Date(j.dikemaskini).toLocaleString("ms-MY", {dateStyle:"medium", timeStyle:"short"});
+  render();
+}).catch(() => { document.getElementById("upd").textContent = "gagal muat data"; });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
