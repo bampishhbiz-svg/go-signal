@@ -276,28 +276,49 @@ def market_mood(daily):
     return {"label": label, "purata%": round(avg, 2), "indeks": chips}
 
 
+def entry_now(r):
+    """Sama dengan logik dashboard: ENTRY SEKARANG bila setup kuat, atas VWAP, bukan SELL."""
+    lv = r.get("tahap") or {}
+    p, vw = r.get("harga"), r.get("vwap")
+    if not lv.get("entry") or r["signal"].get(C.SETUP_TF) == "SELL":
+        return False
+    if p is None or p <= lv["stop"] or (vw and p < vw):
+        return False
+    if (p / lv["entry"] - 1) * 100 > 0.6:
+        return False
+    return r["keyakinan"] >= C.INTRADAY_ALERT_MIN_CONF
+
+
 def send_alerts(rows):
+    """Hantar 'ENTRY SEKARANG' ke Telegram. Saham sama tak diulang dalam 60 minit."""
     from notify import send_telegram
     state_f = OUT / "alert_state.json"
-    state = json.loads(state_f.read_text()) if state_f.exists() else {}
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    state = {k: v for k, v in state.items() if v == today}
-    fresh = [r for r in rows if r["keyakinan"] >= C.INTRADAY_ALERT_MIN_CONF and r["ticker"] not in state]
+    try:
+        state = json.loads(state_f.read_text()) if state_f.exists() else {}
+    except Exception:
+        state = {}
+    now = time.time()
+    state = {k: v for k, v in state.items() if isinstance(v, (int, float)) and now - v < 60 * 60}
+    fresh = [r for r in rows if entry_now(r) and r["ticker"] not in state]
     fresh = sorted(fresh, key=lambda r: r["keyakinan"], reverse=True)[:C.INTRADAY_ALERT_MAX]
     if not fresh:
+        print("[alert] takde entry baru")
         return
     url = os.environ.get("DASHBOARD_URL", "")
-    lines = ["⚡ <b>SETUP SCALP KUAT</b>"]
+    lines = ["🟢 <b>ENTRY SEKARANG ❗️</b>"]
     for r in fresh:
         lv = r.get("tahap") or {}
-        lines.append(f"\n<b>{r['ticker']}</b> ${r['harga']} ({r['ubah%']:+.1f}%, RVOL {r['rvol']}x)\n"
-                     f"Keyakinan {int(r['keyakinan']*100)}% · Entry ~{lv.get('entry')} · CL {lv.get('stop')} · TP {lv.get('target')}")
-        state[r["ticker"]] = today
-    if url:
-        lines.append(f"\n<a href=\"{url}\">Buka dashboard</a>")
-    lines.append("<i>Bukan nasihat kewangan. Sahkan status syariah.</i>")
+        link = f'<a href="{url}#{r["ticker"]}">{r["ticker"]}</a>' if url else r["ticker"]
+        lines.append(
+            f"\n<b>{link}</b> ${r['harga']} ({r['ubah%']:+.1f}%, RVOL {r['rvol']}x)\n"
+            f"✅ Keyakinan {int(r['keyakinan']*100)}% · atas VWAP\n"
+            f"🎯 Entry ~{lv.get('entry')}  🛑 CL {lv.get('stop')}  💰 TP {lv.get('target')}"
+        )
+        state[r["ticker"]] = now
+    lines.append("\n<i>Harga lewat ~15 min: sahkan harga live dalam dashboard/broker dulu. Pasang cut loss terus. Bukan nasihat kewangan.</i>")
     if send_telegram("\n".join(lines)):
         state_f.write_text(json.dumps(state))
+        print(f"[alert] dihantar: {[r['ticker'] for r in fresh]}")
 
 
 def main():

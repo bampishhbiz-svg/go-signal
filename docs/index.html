@@ -153,6 +153,8 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
 <h2>📡 Radar Scalp</h2>
 <div class="filters" id="filters">
   <button class="on" data-f="all">Semua</button>
+  <button data-f="go">🟢 Entry Sekarang</button>
+  <button data-f="pull">🟡 Tunggu Pullback</button>
   <button data-f="strong">⚡ Setup Kuat</button>
   <button data-f="buy">BUY 5m</button>
   <button data-f="gap">Gap Up</button>
@@ -233,11 +235,14 @@ function renderTop(){
 }
 function renderList(){
   let rows = S.saham.slice();
+  if (filt==="go") rows = rows.filter(s=>entryStatus(s, lp(s)).k==="go");
+  if (filt==="pull") rows = rows.filter(s=>{ const st=entryStatus(s, lp(s)); return st.k==="wait"; });
   if (filt==="strong") rows = rows.filter(s=>s.keyakinan>=.83);
   if (filt==="buy") rows = rows.filter(s=>s.signal["5m"]==="BUY");
   if (filt==="gap") rows = rows.filter(s=>(s["gap%"]||0)>=2).sort((a,b)=>b["gap%"]-a["gap%"]);
   if (filt==="vol") rows = rows.filter(s=>(s.rvol||0)>=2).sort((a,b)=>b.rvol-a.rvol);
   if (filt==="fav") rows = rows.filter(s=>favs.has(s.ticker));
+  const emptyMsg = filt==="go" ? "Takde saham boleh entry sekarang. Sabar 🙏" : filt==="pull" ? "Takde saham dalam mod tunggu pullback." : "Takde saham dalam tapisan ni.";
   $("#list").innerHTML = rows.map(s=>{
     const sig = s.signal["5m"] || s.signal["1H"] || "HOLD";
     return `<div class="glass item" data-t="${esc(s.ticker)}">
@@ -247,7 +252,7 @@ function renderList(){
         <div class="sub mono">Gap ${pct(s["gap%"])} · RVOL ${fmt(s.rvol,1)}x</div></div>
       <div style="text-align:right"><div class="mono" style="font-weight:700" data-lp="${esc(s.ticker)}">$${fmt(s.harga,pxd(s.harga))}</div><div class="sub" data-lc="${esc(s.ticker)}">${pct(s["ubah%"])}</div>
         <span class="pill ${sig}">${sig}</span><br><span data-est="${esc(s.ticker)}" class="est off"></span></div>
-    </div>`;}).join("") || `<div class="glass empty">Takde saham dalam tapisan ni.</div>`;
+    </div>`;}).join("") || `<div class="glass empty">${emptyMsg}</div>`;
 }
 
 /* ---------- Detail ---------- */
@@ -407,7 +412,7 @@ function detailBanner(){
   const st = entryStatus(r, lp(r));
   el.innerHTML = `<div class="ebox ${st.k}"><div class="head">${st.head}</div><div class="why">${st.why}</div></div>`;
 }
-setInterval(() => { renderEntryNow(); detailBanner(); renderEstBadges(); }, 3000);
+setInterval(() => { renderEntryNow(); detailBanner(); if (filt==="go"||filt==="pull") renderList(); renderEstBadges(); }, 3000);
 function renderEstBadges(){
   if (!S) return;
   document.querySelectorAll("[data-est]").forEach(el => {
