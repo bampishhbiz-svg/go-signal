@@ -292,7 +292,7 @@ function renderDetail(){
     <div class="legend"><span><i style="background:#22d3ee"></i>MA20</span><span><i style="background:#f472b6"></i>MA50</span>${d.vwap?`<span><i style="background:#fbbf24"></i>VWAP</span>`:""}<span><i style="background:#2dfc9b"></i>Target</span><span><i style="background:#ff4d6d"></i>Cut loss</span></div>
 
     <div class="glass card">
-      <h3>🎯 Pelan Trade (${curTf}) · ${esc(lv.aksi||"")}</h3>
+      <h3>🎯 Pelan Trade (${curTf}) · <span id="planLbl"></span></h3>
       ${lv.entry ? `<div class="plan">
         <div><div class="k">Entry</div><div class="v">${fmt(lv.entry,dp)}</div><div class="sub">zon ${fmt(lv.zon?.[0],dp)}-${fmt(lv.zon?.[1],dp)}</div></div>
         <div><div class="k">Cut Loss</div><div class="v dn">${fmt(lv.stop,dp)}</div><div class="sub">-${fmt(lv["risiko%"])}%</div></div>
@@ -411,6 +411,7 @@ function detailBanner(){
   const r = S.saham.find(x => x.ticker === cur.ticker); if (!r) { el.innerHTML = ""; return; }
   const st = entryStatus(r, lp(r));
   el.innerHTML = `<div class="ebox ${st.k}"><div class="head">${st.head}</div><div class="why">${st.why}</div></div>`;
+  const pl = $("#planLbl"); if (pl) { pl.textContent = {go:"ENTRY SEKARANG",wait:"TUNGGU",no:"ELAK",off:"MARKET TUTUP"}[st.k]; pl.style.color = {go:"var(--buy)",wait:"var(--warn)",no:"var(--sell)",off:"var(--mute)"}[st.k]; }
 }
 setInterval(() => { renderEntryNow(); detailBanner(); if (filt==="go"||filt==="pull") renderList(); renderEstBadges(); }, 3000);
 function renderEstBadges(){
