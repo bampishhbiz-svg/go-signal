@@ -7,11 +7,14 @@ import urllib.request
 def _find_chat_id(token: str):
     """Kalau TELEGRAM_CHAT_ID tak set, cari dari mesej terakhir yang dihantar ke bot."""
     try:
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getMe", timeout=20) as r:
+            print(f"[telegram] bot: @{json.load(r)['result'].get('username')}")
         with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getUpdates", timeout=20) as r:
             updates = json.load(r).get("result", [])
     except Exception as e:
         print(f"[telegram] getUpdates gagal: {e}")
         return None
+    print(f"[telegram] {len(updates)} mesej baru dalam bot")
     for u in reversed(updates):
         chat = (u.get("message") or {}).get("chat") or {}
         if chat.get("type") == "private":
