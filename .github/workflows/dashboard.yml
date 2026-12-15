@@ -2,8 +2,8 @@ name: Dashboard live
 
 on:
   schedule:
-    # Setiap 15 minit masa market US buka (13:00-21:00 UTC = 9 malam - 5 pagi waktu Malaysia)
-    - cron: "*/15 13-20 * * 1-5"
+    # Setiap 5 minit masa market US buka (13:00-21:00 UTC = 9 malam - 5 pagi waktu Malaysia)
+    - cron: "*/5 13-20 * * 1-5"
     - cron: "5 21 * * 1-5"
   workflow_dispatch: {}
 
