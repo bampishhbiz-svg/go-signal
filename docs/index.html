@@ -114,7 +114,7 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
 <body>
 <header>
   <div class="logo">GO-SIGNAL<small>HALAL SCALP RADAR</small></div>
-  <button class="btn" id="refresh">⟳ Refresh</button>
+  <div style="display:flex;gap:6px;align-items:center"><span class="chip" id="liveBadge">DELAYED</span><button class="btn" id="setBtn">⚙️</button><button class="btn" id="refresh">⟳</button></div>
 </header>
 
 <section class="status">
@@ -202,8 +202,8 @@ function renderTop(){
   $("#trend").innerHTML = S.trending.map(t=>by[t]).filter(Boolean).map(s=>`
     <div class="glass tcard" data-t="${esc(s.ticker)}">
       <div class="row"><span class="tk">${esc(s.ticker)}</span><span class="halal">HALAL</span></div>
-      <div class="big">$${fmt(s.harga,pxd(s.harga))}</div>
-      <div class="row sub"><span>${pct(s["ubah%"])}</span><span>RVOL <b class="mono">${fmt(s.rvol,1)}x</b></span></div>
+      <div class="big" data-lp="${esc(s.ticker)}">$${fmt(s.harga,pxd(s.harga))}</div>
+      <div class="row sub"><span data-lc="${esc(s.ticker)}">${pct(s["ubah%"])}</span><span>RVOL <b class="mono">${fmt(s.rvol,1)}x</b></span></div>
       ${spark(s.spark)}
       <div class="row sub"><span>Keyakinan</span><b class="mono" style="color:${s.keyakinan>=.83?"var(--buy)":s.keyakinan>=.5?"var(--warn)":"var(--sell)"}">${Math.round(s.keyakinan*100)}%</b></div>
     </div>`).join("") || `<div class="empty">Takde data trending.</div>`;
@@ -222,7 +222,7 @@ function renderList(){
       <div><div><span class="tk" style="font-size:13px">${esc(s.ticker)}</span>${favs.has(s.ticker)?" ⭐":""}</div>
         <div class="sub">${esc(s.nama).slice(0,26)}</div>
         <div class="sub mono">Gap ${pct(s["gap%"])} · RVOL ${fmt(s.rvol,1)}x</div></div>
-      <div style="text-align:right"><div class="mono" style="font-weight:700">$${fmt(s.harga,pxd(s.harga))}</div><div class="sub">${pct(s["ubah%"])}</div>
+      <div style="text-align:right"><div class="mono" style="font-weight:700" data-lp="${esc(s.ticker)}">$${fmt(s.harga,pxd(s.harga))}</div><div class="sub" data-lc="${esc(s.ticker)}">${pct(s["ubah%"])}</div>
         <span class="pill ${sig}">${sig}</span></div>
     </div>`;}).join("") || `<div class="glass empty">Takde saham dalam tapisan ni.</div>`;
 }
@@ -232,9 +232,9 @@ async function openStock(t){
   cur = await fetch(`data/${t}.json?t=${Date.now()}`).then(r=>r.json());
   if (!cur.tf[curTf]) curTf = cur.tf["5m"] ? "5m" : Object.keys(cur.tf)[0];
   $("#sheet").classList.add("open"); document.body.style.overflow="hidden";
-  renderDetail();
+  renderDetail(); liveSubscribe(); if (live[t]) livePnl(live[t].p);
 }
-function closeSheet(){ $("#sheet").classList.remove("open"); document.body.style.overflow=""; if(chart){chart.remove();chart=null;} }
+function closeSheet(){ $("#sheet").classList.remove("open"); document.body.style.overflow=""; if(chart){chart.remove();chart=null;liveChart=null;} cur=null; }
 $("#sheet").addEventListener("click", e => { if (e.target.id==="sheet") closeSheet(); });
 
 function renderDetail(){
@@ -249,7 +249,7 @@ function renderDetail(){
       <div style="text-align:right"><button class="star" id="fav">${fav?"★":"☆"}</button><button class="btn" id="close">✕</button></div>
     </div>
     <div class="row" style="margin-top:8px">
-      <div class="big" style="margin:0">$${fmt(st.harga ?? d.harga,dp)} <span style="font-size:14px">${pct(st["ubah%"])}</span></div>
+      <div class="big" style="margin:0"><span data-lp="${esc(c.ticker)}">$${fmt(st.harga ?? d.harga,dp)}</span> <span style="font-size:14px" data-lc="${esc(c.ticker)}">${pct(st["ubah%"])}</span></div>
       <span class="pill ${d.signal}" style="font-size:12px">${d.signal} ${curTf}</span>
     </div>
     <div class="mood">
@@ -257,6 +257,7 @@ function renderDetail(){
       <span class="chip">H ${fmt(st.hi,dp)}</span><span class="chip">L ${fmt(st.lo,dp)}</span>
       <span class="chip">RSI ${fmt(d.rsi,0)}</span>${d.vwap_now?`<span class="chip">VWAP ${fmt(d.vwap_now,dp)}</span>`:""}
     </div>
+    <div id="livePnl" class="sub mono" style="margin-top:6px"></div>
     <div class="tfs" id="tfs">${["1m","5m","15m","1j","4j","1H"].map(k=>`<button data-k="${k}" class="${k===curTf?"on":""}" ${c.tf[k]?"":"disabled style='opacity:.3'"}>${k}</button>`).join("")}</div>
     <div id="chart"></div>
     <div class="legend"><span><i style="background:#22d3ee"></i>MA20</span><span><i style="background:#f472b6"></i>MA50</span>${d.vwap?`<span><i style="background:#fbbf24"></i>VWAP</span>`:""}<span><i style="background:#2dfc9b"></i>Target</span><span><i style="background:#ff4d6d"></i>Cut loss</span></div>
@@ -309,8 +310,9 @@ function renderDetail(){
   drawChart(d, lv);
 }
 
+let liveChart = null;
 function drawChart(d, lv){
-  if (chart) { chart.remove(); chart = null; }
+  if (chart) { chart.remove(); chart = null; liveChart = null; }
   if (!window.LightweightCharts) { $("#chart").innerHTML = `<div class="empty">Graf tak dapat dimuat (offline?)</div>`; return; }
   const off = -new Date().getTimezoneOffset()*60, el = $("#chart");
   chart = LightweightCharts.createChart(el, {
@@ -334,14 +336,103 @@ function drawChart(d, lv){
     cs.createPriceLine({price:lv.target,color:"#2dfc9b",lineWidth:1,lineStyle:2,axisLabelVisible:true,title:"TP"});
   }
   chart.timeScale().fitContent();
+  const lc = d.candles.at(-1);
+  liveChart = {series: cs, off, tf: curTf, bar: lc ? {time: lc[0]+off, open: lc[1], high: lc[2], low: lc[3], close: lc[4]} : null};
   new ResizeObserver(()=>chart && chart.applyOptions({width:el.clientWidth})).observe(el);
 }
+
+
+/* ---------- LIVE realtime (Finnhub WebSocket) ---------- */
+const TF_SEC = {"1m":60,"5m":300,"15m":900,"1j":3600};
+const live = {}; let ws = null, wsSubs = new Set(), wsOk = false; const dirty = new Set();
+function liveKey(){ return (localStorage.getItem("gs_fh")||"").trim(); }
+function setBadge(){
+  const b = $("#liveBadge");
+  if (wsOk) { b.innerHTML = `<span class="dot pulse" style="background:#2dfc9b;color:#2dfc9b"></span>LIVE`; b.style.color="#2dfc9b"; }
+  else { b.textContent = liveKey() ? "MENYAMBUNG…" : "DELAYED"; b.style.color = "#fbbf24"; }
+}
+function liveConnect(){
+  if (!liveKey()) { setBadge(); return; }
+  try { ws && ws.close(); } catch(e){}
+  wsSubs = new Set(); wsOk = false; setBadge();
+  ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(liveKey())}`);
+  ws.onopen = () => { wsOk = true; setBadge(); liveSubscribe(); };
+  ws.onclose = () => { wsOk = false; setBadge(); setTimeout(() => { if (liveKey() && (!ws || ws.readyState > 1)) liveConnect(); }, 5000); };
+  ws.onerror = () => {};
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+    if (m.type !== "trade" || !m.data) return;
+    for (const t of m.data) { live[t.s] = {p: t.p, t: t.t, v: t.v}; dirty.add(t.s); onTradeChart(t); }
+  };
+}
+function liveSubscribe(){
+  if (!ws || ws.readyState !== 1 || !S) return;
+  const want = new Set(S.saham.slice(0, 48).map(s => s.ticker));
+  if (cur) want.add(cur.ticker);
+  for (const t of want) if (!wsSubs.has(t)) { ws.send(JSON.stringify({type:"subscribe", symbol:t})); wsSubs.add(t); }
+}
+function onTradeChart(t){
+  if (!liveChart || !cur || t.s !== cur.ticker || !liveChart.bar) return;
+  const b = liveChart.bar, sec = TF_SEC[liveChart.tf];
+  if (sec) {
+    const bucket = Math.floor(t.t/1000/sec)*sec + liveChart.off;
+    if (bucket > b.time) { liveChart.bar = {time: bucket, open: t.p, high: t.p, low: t.p, close: t.p}; liveChart.series.update(liveChart.bar); return; }
+  }
+  b.high = Math.max(b.high, t.p); b.low = Math.min(b.low, t.p); b.close = t.p;
+  liveChart.series.update({...b});
+}
+function prevClose(tk){
+  const s = S && S.saham.find(x => x.ticker === tk);
+  return s && s.harga ? s.harga / (1 + (s["ubah%"]||0)/100) : null;
+}
+function paintLive(all){
+  const tks = all ? Object.keys(live) : [...dirty]; dirty.clear();
+  for (const tk of tks) {
+    const L = live[tk]; if (!L) continue;
+    const pc = prevClose(tk), chg = pc ? (L.p/pc - 1)*100 : null;
+    document.querySelectorAll(`[data-lp="${CSS.escape(tk)}"]`).forEach(el => {
+      const old = parseFloat(el.dataset.v || "0");
+      el.textContent = "$" + fmt(L.p, pxd(L.p)); el.dataset.v = L.p;
+      if (old && old !== L.p) { el.style.transition="none"; el.style.color = L.p > old ? "#2dfc9b" : "#ff4d6d"; setTimeout(()=>{el.style.transition="color .8s"; el.style.color="";}, 60); }
+    });
+    if (chg != null) document.querySelectorAll(`[data-lc="${CSS.escape(tk)}"]`).forEach(el => el.innerHTML = pct(chg));
+    if (cur && tk === cur.ticker) livePnl(L.p);
+  }
+}
+function livePnl(p){
+  const el = $("#livePnl"); if (!el || !cur) return;
+  const lv = (cur.tf[curTf]||{}).tahap || {};
+  if (!lv.entry) { el.textContent = ""; return; }
+  const vsE = (p/lv.entry - 1)*100, toCL = (p/lv.stop - 1)*100, toTP = (lv.target/p - 1)*100;
+  const warn = p <= lv.stop ? ` · <b class="dn">⚠️ KENA CUT LOSS</b>` : p >= lv.target ? ` · <b class="up">🎯 TARGET CAPAI</b>` : "";
+  el.innerHTML = `<span class="dot pulse" style="background:#2dfc9b;color:#2dfc9b"></span>LIVE $${fmt(p,pxd(p))} · vs entry ${pct(vsE)} · jarak CL ${fmt(toCL)}% · ke TP ${fmt(toTP)}%${warn}`;
+}
+setInterval(() => paintLive(false), 1000);
+
+/* ---------- Tetapan ---------- */
+function openSettings(){
+  $("#sheet").classList.add("open"); document.body.style.overflow="hidden";
+  $("#panel").innerHTML = `<div class="grab"></div>
+    <div class="row"><span class="tk" style="font-size:18px">⚙️ TETAPAN</span><button class="btn" id="close">✕</button></div>
+    <div class="glass card"><h3>⚡ Data Realtime (Finnhub)</h3>
+      <div class="sub" style="margin-bottom:8px">Masukkan API key percuma Finnhub untuk harga live (tick by tick). Key disimpan dalam fon ni je, dihantar ke Finnhub sahaja.</div>
+      <div class="calc" style="grid-template-columns:1fr"><div><label>API key</label><input id="fhKey" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(liveKey())}" placeholder="tampal API key kat sini"></div></div>
+      <div class="links"><button class="btn" id="fhSave">Simpan & sambung</button><a class="btn" href="https://finnhub.io/register" target="_blank" rel="noopener">Daftar Finnhub (free)</a></div>
+      <div class="sub" id="fhMsg" style="margin-top:8px"></div>
+    </div>
+    <div class="glass card"><h3>ℹ️ Nota</h3><div class="sub">Harga live hanya bergerak masa market US buka (10:30 malam - 5 pagi waktu Malaysia; 9:30 malam masa summer AS). Signal, entry & cut loss dikira semula setiap 5 minit; harga live tunjuk kedudukan semasa vs pelan.</div></div>`;
+  $("#close").onclick = closeSheet;
+  $("#fhSave").onclick = () => { localStorage.setItem("gs_fh", $("#fhKey").value.trim()); liveConnect();
+    $("#fhMsg").textContent = "Disimpan. Tengok lencana LIVE kat atas."; };
+}
+$("#setBtn").onclick = openSettings;
+liveConnect();
 
 /* ---------- Muat data ---------- */
 async function load(){
   try{
     S = await fetch(`data/summary.json?t=${Date.now()}`).then(r=>r.json());
-    renderTop(); renderList();
+    renderTop(); renderList(); liveSubscribe(); paintLive(true);
   }catch(e){ $("#list").innerHTML = `<div class="glass empty">Data belum ada. Scan pertama sedang dijana…</div>`; }
 }
 $("#filters").onclick = e => { const b=e.target.closest("button"); if(!b) return;

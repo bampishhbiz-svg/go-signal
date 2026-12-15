@@ -1,4 +1,4 @@
-const CACHE = "signal-v2";
+const CACHE = "signal-v3";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "lwc.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
