@@ -1,14 +1,33 @@
-"""Hantar mesej ke Telegram. Perlu env TELEGRAM_TOKEN dan TELEGRAM_CHAT_ID."""
+"""Hantar mesej ke Telegram. Perlu env TELEGRAM_TOKEN (TELEGRAM_CHAT_ID pilihan, auto-cari kalau takde)."""
 import json
 import os
 import urllib.request
 
 
+def _find_chat_id(token: str):
+    """Kalau TELEGRAM_CHAT_ID tak set, cari dari mesej terakhir yang dihantar ke bot."""
+    try:
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getUpdates", timeout=20) as r:
+            updates = json.load(r).get("result", [])
+    except Exception as e:
+        print(f"[telegram] getUpdates gagal: {e}")
+        return None
+    for u in reversed(updates):
+        chat = (u.get("message") or {}).get("chat") or {}
+        if chat.get("type") == "private":
+            print(f"[telegram] chat ID dijumpai: {chat['id']} (simpan sebagai secret TELEGRAM_CHAT_ID)")
+            return chat["id"]
+    return None
+
+
 def send_telegram(text: str) -> bool:
     token = os.environ.get("TELEGRAM_TOKEN")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-    if not token or not chat_id:
-        print("[telegram] TELEGRAM_TOKEN / TELEGRAM_CHAT_ID tak set, skip.")
+    if not token:
+        print("[telegram] TELEGRAM_TOKEN tak set, skip.")
+        return False
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID") or _find_chat_id(token)
+    if not chat_id:
+        print("[telegram] Chat ID tak jumpa. Hantar 'hi' kat bot kau dulu, lepas tu run semula.")
         return False
     body = json.dumps({"chat_id": chat_id, "text": text, "parse_mode": "HTML",
                        "disable_web_page_preview": True}).encode()
