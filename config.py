@@ -1,7 +1,7 @@
 """Tetapan sistem signal. Ubah ikut citarasa."""
 
-# Senarai saham US nak scan. Tambah / buang ticker ikut suka.
-# (Bursa pun boleh: kod nombor + ".KL", contoh 1155.KL = Maybank.)
+# Senarai saham US patuh syariah (starter list, berdasarkan pegangan ETF SPUS / HLAL).
+# Status syariah berubah setiap suku tahun: semak di Musaffa / Zoya sebelum beli.
 WATCHLIST = [
     "AAPL",
     "MSFT",
@@ -10,12 +10,36 @@ WATCHLIST = [
     "GOOGL",
     "META",
     "TSLA",
-    "AMD",
     "AVGO",
-    "NFLX",
+    "AMD",
+    "LLY",
+    "XOM",
+    "CVX",
+    "JNJ",
+    "PG",
+    "HD",
+    "MRK",
+    "COST",
+    "ADBE",
+    "CRM",
+    "CSCO",
+    "QCOM",
+    "TXN",
+    "INTU",
+    "AMAT",
+    "LRCX",
+    "KLAC",
+    "MU",
+    "ISRG",
+    "TMO",
+    "LIN",
+    "ACN",
+    "NOW",
+    "PANW",
+    "ANET",
     "PLTR",
-    "SPY",
-    "QQQ",
+    "SPUS",
+    "HLAL",
 ]
 
 # Nama paparan (untuk Telegram & dashboard)
@@ -27,13 +51,45 @@ NAMES = {
     "GOOGL": "Alphabet",
     "META": "Meta",
     "TSLA": "Tesla",
-    "AMD": "AMD",
     "AVGO": "Broadcom",
-    "NFLX": "Netflix",
+    "AMD": "AMD",
+    "LLY": "Eli Lilly",
+    "XOM": "Exxon Mobil",
+    "CVX": "Chevron",
+    "JNJ": "Johnson & Johnson",
+    "PG": "Procter & Gamble",
+    "HD": "Home Depot",
+    "MRK": "Merck",
+    "COST": "Costco",
+    "ADBE": "Adobe",
+    "CRM": "Salesforce",
+    "CSCO": "Cisco",
+    "QCOM": "Qualcomm",
+    "TXN": "Texas Instruments",
+    "INTU": "Intuit",
+    "AMAT": "Applied Materials",
+    "LRCX": "Lam Research",
+    "KLAC": "KLA",
+    "MU": "Micron",
+    "ISRG": "Intuitive Surgical",
+    "TMO": "Thermo Fisher",
+    "LIN": "Linde",
+    "ACN": "Accenture",
+    "NOW": "ServiceNow",
+    "PANW": "Palo Alto Networks",
+    "ANET": "Arista Networks",
     "PLTR": "Palantir",
-    "SPY": "S&P 500 ETF",
-    "QQQ": "Nasdaq 100 ETF",
+    "SPUS": "SP Funds S&P 500 Shariah ETF",
+    "HLAL": "Wahed FTSE USA Shariah ETF",
 }
+
+# Dashboard: berapa saham masuk senarai "trending"
+TRENDING_TOP = 8
+
+# Entry / cut loss ikut ATR
+ATR_PERIOD = 14
+STOP_ATR = 1.5     # cut loss = entry - 1.5 x ATR
+TARGET_R = 2.0     # target = entry + 2 x risiko (R:R 1:2)
 
 # Berapa lama data sejarah nak tarik
 HISTORY_PERIOD = "2y"
@@ -59,3 +115,24 @@ SELL_SCORE = -2
 STOP_LOSS_PCT = 0.07     # potong rugi 7%
 TAKE_PROFIT_PCT = 0.15   # ambil untung 15%
 FEE_PCT = 0.001          # anggaran kos broker + spread sekali jalan
+
+# ---------- Day trade / screener ----------
+# Dashboard cari saham murah + volume tinggi secara automatik setiap hari.
+MIN_PRICE = 1.0            # elak penny bawah $1
+MAX_PRICE = 20.0           # "saham murah"
+MIN_AVG_VOLUME = 1_000_000 # purata volume harian minimum
+MIN_MARKET_CAP = 300_000_000
+UNIVERSE_SIZE = 40         # berapa saham dipantau selepas tapis
+SETUP_TF = "5m"            # timeframe utama untuk setup day trade
+
+# Saringan syariah asas (anggaran gaya AAOIFI). Sentiasa sahkan di Musaffa / Zoya.
+DEBT_TO_MCAP_MAX = 0.33
+CASH_TO_MCAP_MAX = 0.33
+EXCLUDE_SECTORS = ["Financial Services"]
+EXCLUDE_INDUSTRY_WORDS = ["bank", "insurance", "credit", "mortgage", "capital markets", "asset management",
+                          "brewer", "winer", "distiller", "tobacco", "gambling", "casino", "reit - mortgage",
+                          "financial", "shell companies"]
+
+# Alert Telegram intraday: hantar bila setup kuat muncul (maks bilangan per run)
+INTRADAY_ALERT_MIN_CONF = 0.83   # 5 daripada 6 syarat lulus
+INTRADAY_ALERT_MAX = 5

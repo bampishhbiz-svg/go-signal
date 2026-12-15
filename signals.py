@@ -42,3 +42,19 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     df.loc[df["score"] >= C.BUY_SCORE, "signal"] = "BUY"
     df.loc[df["score"] <= C.SELL_SCORE, "signal"] = "SELL"
     return df
+
+
+def levels(row) -> dict:
+    """Cadangan entry, cut loss dan target untuk bar terakhir (beli sahaja, takde short)."""
+    px, atr = float(row["Close"]), float(row["atr"])
+    ma = row.get("ma_fast")
+    if row["signal"] == "SELL":
+        return {"aksi": "ELAK / KELUAR", "entry": None, "zon": None, "stop": None, "target": None, "rr": None}
+    low_zone = max(px - 0.5 * atr, float(ma)) if ma == ma and ma is not None and ma < px else px - 0.5 * atr
+    entry = px
+    stop = entry - C.STOP_ATR * atr
+    target = entry + C.TARGET_R * (entry - stop)
+    aksi = "BELI" if row["signal"] == "BUY" else "TUNGGU"
+    return {"aksi": aksi, "entry": round(entry, 2), "zon": [round(low_zone, 2), round(px, 2)],
+            "stop": round(stop, 2), "target": round(target, 2), "rr": C.TARGET_R,
+            "risiko%": round((entry - stop) / entry * 100, 2)}

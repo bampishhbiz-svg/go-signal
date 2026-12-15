@@ -1,0 +1,366 @@
+"""Jana data dashboard scalping: saham murah + volume tinggi + saringan syariah,
+multi timeframe, entry/cut loss, VWAP, setup checklist, nota, news BM, alert Telegram.
+python build_dashboard.py            (biasa)
+python build_dashboard.py --alert    (hantar alert Telegram untuk setup kuat)
+Output: docs/data/summary.json + docs/data/<TICKER>.json
+"""
+import json
+import os
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+import yfinance as yf
+
+import config as C
+from indicators import add_indicators
+from signals import levels, score
+from universe import get_universe
+
+OUT = Path(__file__).parent / "docs" / "data"
+BARS = 150
+NEWS_EVERY_MIN = 60
+NEWS_PER_STOCK = 5
+MOOD = ["SPY", "QQQ", "IWM"]
+
+# timeframe -> (interval yfinance, period, resample)
+TIMEFRAMES = {
+    "1m": ("1m", "5d", False),
+    "5m": ("5m", "1mo", False),
+    "15m": ("15m", "1mo", False),
+    "1j": ("1h", "6mo", False),
+    "4j": ("1h", "1y", True),
+    "1H": ("1d", "2y", False),
+}
+
+
+def download(tickers, interval, period):
+    df = yf.download(tickers, period=period, interval=interval, group_by="ticker",
+                     auto_adjust=True, progress=False, threads=True, prepost=False)
+    out = {}
+    for t in tickers:
+        try:
+            d = df[t] if isinstance(df.columns, pd.MultiIndex) else df
+            d = d[["Open", "High", "Low", "Close", "Volume"]].dropna()
+            if not d.empty:
+                out[t] = d
+        except KeyError:
+            pass
+    return out
+
+
+def to_ny(d):
+    if d.index.tz is None:
+        d = d.tz_localize("UTC")
+    return d.tz_convert("America/New_York")
+
+
+def resample_4h(d):
+    return to_ny(d).resample("4h", origin="start_day", offset="9h30min").agg(
+        {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()
+
+
+def _r(x, n=2):
+    return None if x is None or x != x else round(float(x), n)
+
+
+def vwap_series(d):
+    """VWAP reset setiap hari (waktu New York)."""
+    d = to_ny(d)
+    tp = (d["High"] + d["Low"] + d["Close"]) / 3
+    day = d.index.date
+    pv = (tp * d["Volume"]).groupby(day).cumsum()
+    vv = d["Volume"].groupby(day).cumsum().replace(0, float("nan"))
+    return (pv / vv).reindex(d.index)
+
+
+def analyse(d, intraday):
+    s = score(add_indicators(d))
+    if intraday:
+        s["vwap"] = vwap_series(s).values
+    last = s.iloc[-1]
+    tail = s.tail(BARS)
+    ts = [int(i.timestamp()) for i in tail.index]
+    res = {
+        "candles": [[t, _r(o, 4), _r(h, 4), _r(l, 4), _r(c, 4), int(v)] for t, o, h, l, c, v in
+                    zip(ts, tail["Open"], tail["High"], tail["Low"], tail["Close"], tail["Volume"])],
+        "ma_fast": [[t, _r(v, 4)] for t, v in zip(ts, tail["ma_fast"]) if v == v],
+        "ma_slow": [[t, _r(v, 4)] for t, v in zip(ts, tail["ma_slow"]) if v == v],
+        "signal": last["signal"],
+        "skor": int(last["score"]),
+        "sebab": last["reasons"],
+        "rsi": _r(last["rsi"], 1),
+        "atr": _r(last["atr"], 4),
+        "macd_hist": _r(last["macd_hist"], 4),
+        "harga": _r(last["Close"], 4),
+        "tahap": levels(last),
+        "atas_ma_slow": bool(last["Close"] > last["ma_slow"]) if last["ma_slow"] == last["ma_slow"] else None,
+        "ma_naik": bool(last["ma_fast"] > last["ma_slow"]) if last["ma_slow"] == last["ma_slow"] else None,
+    }
+    if intraday:
+        res["vwap"] = [[t, _r(v, 4)] for t, v in zip(ts, tail["vwap"]) if v == v]
+        res["vwap_now"] = _r(last["vwap"], 4)
+    return res
+
+
+def day_stats(daily, intraday5):
+    """Gap, RVOL, high/low hari ini."""
+    out = {"gap%": None, "rvol": None, "hi": None, "lo": None, "ubah%": None, "vol_hari": None}
+    if daily is None or len(daily) < 3:
+        return out
+    prev_close = float(daily["Close"].iloc[-2])
+    today_open = float(daily["Open"].iloc[-1])
+    avg_vol = float(daily["Volume"].iloc[-21:-1].mean())
+    vol_today = float(daily["Volume"].iloc[-1])
+    price = float(daily["Close"].iloc[-1])
+    if intraday5 is not None and len(intraday5):
+        price = float(intraday5["Close"].iloc[-1])
+    # RVOL ikut masa: banding volume setakat ini dengan pecahan hari yang dah berlalu
+    now_ny = pd.Timestamp.now(tz="America/New_York")
+    open_t = now_ny.normalize() + pd.Timedelta(hours=9, minutes=30)
+    frac = min(max((now_ny - open_t).total_seconds() / (6.5 * 3600), 0.05), 1.0)
+    if daily.index[-1].date() != now_ny.date():
+        frac = 1.0
+    out.update({
+        "gap%": round((today_open / prev_close - 1) * 100, 2),
+        "rvol": round(vol_today / (avg_vol * frac), 2) if avg_vol else None,
+        "hi": round(float(daily["High"].iloc[-1]), 4),
+        "lo": round(float(daily["Low"].iloc[-1]), 4),
+        "ubah%": round((price / prev_close - 1) * 100, 2),
+        "vol_hari": int(vol_today),
+        "harga": round(price, 4),
+    })
+    return out
+
+
+def setup_checklist(tfs, stats):
+    m = tfs.get(C.SETUP_TF) or {}
+    h1 = tfs.get("1j") or {}
+    rsi = m.get("rsi")
+    checks = [
+        ("Harga atas VWAP", m.get("vwap_now") is not None and m.get("harga", 0) > m["vwap_now"]),
+        (f"MA20 atas MA50 ({C.SETUP_TF})", bool(m.get("ma_naik"))),
+        ("RSI zon momentum (50-70)", rsi is not None and 50 <= rsi <= 70),
+        ("Volume relatif >= 1.5x", (stats.get("rvol") or 0) >= 1.5),
+        ("Trend 1 jam naik", bool(h1.get("atas_ma_slow")) or bool(h1.get("ma_naik"))),
+        ("MACD positif", (m.get("macd_hist") or 0) > 0),
+    ]
+    ok = sum(1 for _, v in checks if v)
+    return [{"syarat": k, "lulus": bool(v)} for k, v in checks], round(ok / len(checks), 2)
+
+
+def make_notes(t, tfs, stats, conf, mood):
+    """Nota nasihat ringkas (rule-based) dalam BM."""
+    m = tfs.get(C.SETUP_TF) or {}
+    lv = m.get("tahap") or {}
+    n = []
+    rsi = m.get("rsi")
+    gap = stats.get("gap%")
+    rvol = stats.get("rvol") or 0
+    vw = m.get("vwap_now")
+    px = m.get("harga")
+
+    if conf >= 0.83:
+        n.append(f"🔥 Setup kuat ({int(conf*100)}% syarat lulus). Calon scalp yang baik kalau harga kekal atas VWAP.")
+    elif conf >= 0.5:
+        n.append(f"⚖️ Setup sederhana ({int(conf*100)}%). Tunggu pengesahan: candle {C.SETUP_TF} tutup atas paras tinggi sebelum ni.")
+    else:
+        n.append(f"⛔ Setup lemah ({int(conf*100)}%). Lebih baik tunggu atau cari saham lain.")
+
+    if vw and px:
+        if px > vw:
+            n.append(f"Harga {px:.2f} atas VWAP {vw:.2f}: pembeli pegang kawalan. Entry terbaik masa pullback dekat VWAP.")
+        else:
+            n.append(f"Harga {px:.2f} bawah VWAP {vw:.2f}: penjual kawal. Jangan kejar, tunggu reclaim VWAP.")
+    if rsi is not None:
+        if rsi >= 75:
+            n.append(f"RSI {rsi:.0f} terlalu tinggi (overbought). Risiko pullback, jangan FOMO.")
+        elif rsi <= 30:
+            n.append(f"RSI {rsi:.0f} oversold. Boleh lantun, tapi tunggu candle hijau pengesahan.")
+    if gap is not None and abs(gap) >= 4:
+        n.append(f"Gap {gap:+.1f}% pagi ni. Gap besar selalu ada 'gap fill'; hati-hati 30 minit pertama.")
+    if rvol >= 3:
+        n.append(f"Volume {rvol:.1f}x luar biasa. Ada berita/katalis, semak tab News.")
+    elif rvol < 1:
+        n.append("Volume bawah purata. Pergerakan mungkin perlahan dan spread lebar.")
+    if lv.get("stop") and lv.get("entry"):
+        n.append(f"Plan: entry ~{lv['entry']}, cut loss {lv['stop']} ({lv.get('risiko%')}%), target {lv['target']} (1:{lv['rr']:.0f}). Patuh cut loss, jangan average down.")
+    if mood and mood.get("label") == "BEARISH":
+        n.append("Market keseluruhan lemah hari ni (SPY/QQQ turun). Kecilkan saiz posisi.")
+    n.append("Status syariah ialah anggaran automatik. Sahkan di Musaffa sebelum beli.")
+    return n
+
+
+# ---------- News BM ----------
+def _translator():
+    try:
+        from deep_translator import GoogleTranslator
+        return GoogleTranslator(source="auto", target="ms")
+    except Exception as e:
+        print(f"[news] translator tak ada: {e}")
+        return None
+
+
+def fetch_news(ticker, tr, cache):
+    items = []
+    try:
+        raw = yf.Ticker(ticker).get_news(count=NEWS_PER_STOCK)
+    except Exception as e:
+        print(f"[news] {ticker}: {e}")
+        return items
+    for a in raw or []:
+        c = a.get("content", a)
+        title = c.get("title") or ""
+        if not title:
+            continue
+        summ = (c.get("summary") or "")[:280]
+        url = ((c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url")
+               or c.get("link", ""))
+        src = (c.get("provider") or {}).get("displayName") or c.get("publisher", "")
+        when = c.get("pubDate") or c.get("displayTime") or ""
+        if title not in cache and tr:
+            try:
+                cache[title] = {"t": tr.translate(title), "s": tr.translate(summ) if summ else ""}
+                time.sleep(0.2)
+            except Exception as e:
+                print(f"[news] terjemah gagal: {e}")
+        bm = cache.get(title, {"t": title, "s": summ})
+        items.append({"tajuk": bm["t"], "ringkas": bm["s"], "asal": title, "sumber": src, "masa": when, "url": url})
+    return items
+
+
+def market_mood(daily):
+    chips = []
+    for t in MOOD:
+        d = daily.get(t)
+        if d is None or len(d) < 2:
+            continue
+        chg = (float(d["Close"].iloc[-1]) / float(d["Close"].iloc[-2]) - 1) * 100
+        chips.append({"ticker": t, "ubah%": round(chg, 2)})
+    avg = sum(c["ubah%"] for c in chips) / len(chips) if chips else 0
+    label = "BULLISH" if avg > 0.3 else "BEARISH" if avg < -0.3 else "NEUTRAL"
+    return {"label": label, "purata%": round(avg, 2), "indeks": chips}
+
+
+def send_alerts(rows):
+    from notify import send_telegram
+    state_f = OUT / "alert_state.json"
+    state = json.loads(state_f.read_text()) if state_f.exists() else {}
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    state = {k: v for k, v in state.items() if v == today}
+    fresh = [r for r in rows if r["keyakinan"] >= C.INTRADAY_ALERT_MIN_CONF and r["ticker"] not in state]
+    fresh = sorted(fresh, key=lambda r: r["keyakinan"], reverse=True)[:C.INTRADAY_ALERT_MAX]
+    if not fresh:
+        return
+    url = os.environ.get("DASHBOARD_URL", "")
+    lines = ["⚡ <b>SETUP SCALP KUAT</b>"]
+    for r in fresh:
+        lv = r.get("tahap") or {}
+        lines.append(f"\n<b>{r['ticker']}</b> ${r['harga']} ({r['ubah%']:+.1f}%, RVOL {r['rvol']}x)\n"
+                     f"Keyakinan {int(r['keyakinan']*100)}% · Entry ~{lv.get('entry')} · CL {lv.get('stop')} · TP {lv.get('target')}")
+        state[r["ticker"]] = today
+    if url:
+        lines.append(f"\n<a href=\"{url}\">Buka dashboard</a>")
+    lines.append("<i>Bukan nasihat kewangan. Sahkan status syariah.</i>")
+    if send_telegram("\n".join(lines)):
+        state_f.write_text(json.dumps(state))
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    uni = get_universe()
+    meta = {u["ticker"]: u for u in uni}
+    tickers = list(meta)
+    print(f"[universe] {len(tickers)} saham: {' '.join(tickers)}")
+
+    per = {t: {} for t in tickers}
+    raw_daily, raw_5m = {}, {}
+    for tf, (interval, period, rs) in TIMEFRAMES.items():
+        print(f"[data] {tf} ...")
+        dl = tickers + (MOOD if tf == "1H" else [])
+        data = download(dl, interval, period)
+        if tf == "1H":
+            raw_daily = data
+        if tf == "5m":
+            raw_5m = data
+        for t in tickers:
+            d = data.get(t)
+            if d is None:
+                continue
+            if rs:
+                d = resample_4h(d)
+            if len(d) < 30:
+                continue
+            try:
+                per[t][tf] = analyse(d, intraday=tf in ("1m", "5m", "15m"))
+            except Exception as e:
+                print(f"[skip] {t} {tf}: {e}")
+
+    mood = market_mood(raw_daily)
+
+    cache_f = OUT / "news_cache.json"
+    cache = json.loads(cache_f.read_text()) if cache_f.exists() else {}
+    stamp_f = OUT / "news_stamp.txt"
+    last_news = float(stamp_f.read_text()) if stamp_f.exists() else 0
+    do_news = time.time() - last_news > NEWS_EVERY_MIN * 60
+    tr = _translator() if do_news else None
+
+    rows = []
+    for t in tickers:
+        tfs = per[t]
+        if not tfs.get("1H"):
+            continue
+        stats = day_stats(raw_daily.get(t), raw_5m.get(t))
+        checks, conf = setup_checklist(tfs, stats)
+        notes = make_notes(t, tfs, stats, conf, mood)
+        m = tfs.get(C.SETUP_TF) or tfs["1H"]
+        row = {
+            "ticker": t, "nama": meta[t].get("nama", t), "sektor": meta[t].get("sektor", ""),
+            "harga": stats.get("harga") or m["harga"], "ubah%": stats.get("ubah%") or 0,
+            "gap%": stats.get("gap%"), "rvol": stats.get("rvol"), "vol_hari": stats.get("vol_hari"),
+            "hi": stats.get("hi"), "lo": stats.get("lo"),
+            "signal": {k: v["signal"] for k, v in tfs.items()},
+            "keyakinan": conf, "tahap": m.get("tahap"),
+            "spark": [c[4] for c in tfs["1H"]["candles"][-30:]],
+            "syariah": meta[t].get("syariah", ""),
+        }
+        row["trend_skor"] = round(max(row["ubah%"], 0) * min(max(row["rvol"] or 0.5, 0.5), 6) + conf * 10, 2)
+        rows.append(row)
+
+        f = OUT / f"{t}.json"
+        old_news = []
+        if f.exists():
+            try:
+                old_news = json.loads(f.read_text()).get("news", [])
+            except Exception:
+                pass
+        news = fetch_news(t, tr, cache) if do_news else old_news
+        f.write_text(json.dumps({
+            "ticker": t, "nama": row["nama"], "meta": meta[t], "stats": stats, "tf": tfs,
+            "checklist": checks, "keyakinan": conf, "nota": notes, "news": news or old_news,
+        }, ensure_ascii=False, separators=(",", ":")))
+
+    trending = sorted(rows, key=lambda r: r["trend_skor"], reverse=True)[:C.TRENDING_TOP]
+    summary = {
+        "dikemaskini": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "mood": mood,
+        "tetapan": {"harga": [C.MIN_PRICE, C.MAX_PRICE], "min_vol": C.MIN_AVG_VOLUME, "setup_tf": C.SETUP_TF},
+        "trending": [r["ticker"] for r in trending],
+        "saham": sorted(rows, key=lambda r: r["keyakinan"] * 100 + r["ubah%"], reverse=True),
+    }
+    (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, separators=(",", ":")))
+    if do_news:
+        cache_f.write_text(json.dumps(dict(list(cache.items())[-800:]), ensure_ascii=False))
+        stamp_f.write_text(str(time.time()))
+    print(f"[ok] {len(rows)} saham, trending: {summary['trending']}")
+
+    if "--alert" in sys.argv:
+        now_ny = pd.Timestamp.now(tz="America/New_York")
+        if now_ny.weekday() < 5 and (9, 45) <= (now_ny.hour, now_ny.minute) <= (15, 45):
+            send_alerts(rows)
+
+
+if __name__ == "__main__":
+    main()

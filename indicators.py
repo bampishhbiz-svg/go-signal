@@ -27,4 +27,8 @@ def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
     # Volume
     df["vol_avg"] = vol.rolling(C.VOLUME_AVG).mean()
     df["vol_ratio"] = vol / df["vol_avg"]
+    # ATR (Wilder)
+    prev = close.shift(1)
+    tr = pd.concat([df["High"] - df["Low"], (df["High"] - prev).abs(), (df["Low"] - prev).abs()], axis=1).max(axis=1)
+    df["atr"] = tr.ewm(alpha=1 / C.ATR_PERIOD, adjust=False).mean()
     return df

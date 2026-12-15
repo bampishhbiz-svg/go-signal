@@ -3,74 +3,352 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Signal Saham</title>
+<title>GO-SIGNAL</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-title" content="GO-SIGNAL">
+<meta name="theme-color" content="#05060d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="lwc.js"></script>
 <style>
-  :root { --bg:#0f1115; --card:#181b22; --text:#e8eaed; --mute:#8b919c; --buy:#22c55e; --sell:#ef4444; --hold:#6b7280; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 -apple-system, system-ui, sans-serif;
-         padding: env(safe-area-inset-top) 14px 30px; }
-  header { display:flex; justify-content:space-between; align-items:baseline; padding:16px 2px 10px; }
-  h1 { font-size:20px; margin:0; }
-  .upd { color:var(--mute); font-size:12px; }
-  .tabs { display:flex; gap:8px; margin:6px 0 14px; }
-  .tabs button { flex:1; background:var(--card); color:var(--mute); border:0; border-radius:10px; padding:9px; font-size:14px; }
-  .tabs button.on { color:var(--text); outline:1px solid #333a46; }
-  .card { background:var(--card); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .tk { font-weight:600; } .nm { color:var(--mute); font-size:12px; }
-  .px { text-align:right; } .chg { font-size:12px; }
-  .pill { font-size:12px; font-weight:700; padding:3px 9px; border-radius:99px; color:#000; }
-  .BUY { background:var(--buy); } .SELL { background:var(--sell); } .HOLD { background:var(--hold); color:#fff; }
-  .why { color:var(--mute); font-size:12px; margin-top:6px; }
-  svg { display:block; }
-  .foot { color:var(--mute); font-size:11px; text-align:center; margin-top:18px; }
-  .up { color:var(--buy); } .dn { color:var(--sell); }
+:root{
+  --bg:#05060d; --panel:rgba(18,22,40,.62); --line:rgba(120,140,255,.14);
+  --text:#e9ecff; --mute:#8a90b4; --cyan:#22d3ee; --pink:#f472b6; --violet:#8b5cf6;
+  --buy:#2dfc9b; --sell:#ff4d6d; --warn:#fbbf24;
+  --glow:0 0 18px rgba(34,211,238,.35);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 6px) 12px calc(env(safe-area-inset-bottom) + 30px);min-height:100vh;
+  background:
+   radial-gradient(900px 500px at 110% -10%,rgba(139,92,246,.25),transparent 60%),
+   radial-gradient(700px 500px at -20% 10%,rgba(34,211,238,.18),transparent 60%),
+   linear-gradient(rgba(120,140,255,.05) 1px,transparent 1px) 0 0/100% 28px,
+   linear-gradient(90deg,rgba(120,140,255,.05) 1px,transparent 1px) 0 0/28px 100%, var(--bg);
+  background-attachment:fixed}
+.mono{font-family:"JetBrains Mono",monospace}
+.up{color:var(--buy)} .dn{color:var(--sell)} .mute{color:var(--mute)}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 2px 12px}
+.logo{font-family:Orbitron;font-weight:800;font-size:21px;letter-spacing:2px;
+  background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 10px rgba(34,211,238,.45))}
+.logo small{display:block;font:500 10px Inter;letter-spacing:3px;color:var(--mute);-webkit-text-fill-color:var(--mute)}
+.btn{background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.35);color:var(--cyan);border-radius:12px;padding:7px 11px;font:600 12px Inter}
+.btn:active{transform:scale(.96)}
+.status{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat{padding:10px 12px}
+.stat .k{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute)}
+.stat .v{font:700 15px "JetBrains Mono";margin-top:2px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.pulse{animation:p 1.6s infinite}@keyframes p{0%{box-shadow:0 0 0 0 currentColor}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.mood{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{font:600 11px "JetBrains Mono";padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+h2{font:700 12px Orbitron;letter-spacing:2px;text-transform:uppercase;margin:18px 2px 10px;color:#c7ccff;display:flex;align-items:center;gap:8px}
+h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mute)}
+.rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 6px;margin:0 -12px;padding-left:12px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.tcard{min-width:150px;scroll-snap-align:start;padding:12px;position:relative;overflow:hidden;cursor:pointer}
+.tcard::after{content:"";position:absolute;inset:-1px;border-radius:18px;padding:1px;background:linear-gradient(140deg,rgba(34,211,238,.7),transparent 40%,rgba(244,114,182,.6));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.tk{font:800 15px Orbitron;letter-spacing:1px}
+.halal{font:700 9px Inter;color:#0b1;background:rgba(45,252,155,.12);border:1px solid rgba(45,252,155,.35);color:var(--buy);padding:1px 6px;border-radius:99px;margin-left:6px;vertical-align:middle}
+.big{font:700 20px "JetBrains Mono";margin:6px 0 2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px}
+.filters button{flex:none;background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--mute);border-radius:99px;padding:6px 12px;font:600 12px Inter}
+.filters button.on{color:#05060d;background:linear-gradient(90deg,var(--cyan),var(--violet));border-color:transparent}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:11px 12px;margin-bottom:8px;cursor:pointer}
+.ring{--p:0;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:700 11px "JetBrains Mono";
+  background:conic-gradient(var(--c,var(--cyan)) calc(var(--p)*1%),rgba(255,255,255,.07) 0)}
+.ring span{width:34px;height:34px;border-radius:50%;background:#0b0e1c;display:grid;place-items:center}
+.sub{font-size:11px;color:var(--mute)}
+.pill{font:800 10px Orbitron;letter-spacing:1px;padding:4px 8px;border-radius:8px}
+.BUY{background:rgba(45,252,155,.15);color:var(--buy);box-shadow:0 0 12px rgba(45,252,155,.25)}
+.SELL{background:rgba(255,77,109,.15);color:var(--sell)}
+.HOLD{background:rgba(255,255,255,.06);color:var(--mute)}
+/* detail sheet */
+#sheet{position:fixed;inset:0;z-index:20;background:rgba(3,4,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none}
+#sheet.open{display:block}
+#panel{position:absolute;left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top) + 24px);overflow-y:auto;border-radius:24px 24px 0 0;
+  background:linear-gradient(180deg,#0c1024,#06070f);border-top:1px solid rgba(34,211,238,.35);padding:14px 12px calc(env(safe-area-inset-bottom) + 30px);
+  animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.grab{width:42px;height:4px;border-radius:9px;background:rgba(255,255,255,.2);margin:0 auto 10px}
+.tfs{display:flex;gap:4px;background:rgba(255,255,255,.04);padding:4px;border-radius:12px;margin:10px 0}
+.tfs button{flex:1;border:0;background:none;color:var(--mute);font:700 12px "JetBrains Mono";padding:7px 0;border-radius:9px}
+.tfs button.on{background:rgba(34,211,238,.16);color:var(--cyan);box-shadow:var(--glow)}
+#chart{height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.legend{display:flex;gap:12px;font-size:10px;color:var(--mute);margin:6px 2px}
+.legend i{display:inline-block;width:10px;height:2px;margin-right:4px;vertical-align:middle}
+.card{padding:12px 14px;margin-top:10px}
+.card h3{margin:0 0 8px;font:700 11px Orbitron;letter-spacing:1.5px;color:#c7ccff;text-transform:uppercase}
+.plan{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.plan div{background:rgba(255,255,255,.035);border-radius:12px;padding:8px;text-align:center}
+.plan .k{font-size:10px;color:var(--mute);letter-spacing:1px;text-transform:uppercase}
+.plan .v{font:700 15px "JetBrains Mono";margin-top:2px}
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.calc label{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:1px}
+.calc input{width:100%;margin-top:3px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px;font:600 14px "JetBrains Mono"}
+.check{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+.check b{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;font-size:11px}
+.ok b{background:rgba(45,252,155,.18);color:var(--buy)} .no b{background:rgba(255,77,109,.14);color:var(--sell)} .no{color:var(--mute)}
+.note{padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.note:last-child{border:0}
+.news a{display:block;color:var(--text);text-decoration:none;padding:9px 0;border-bottom:1px solid var(--line)}
+.news a:last-child{border:0}
+.news .t{font-weight:600;font-size:13px}
+.news .s{font-size:12px;color:var(--mute);margin-top:3px}
+.links{display:flex;gap:8px;margin-top:10px}
+.links a{flex:1;text-align:center;text-decoration:none}
+.star{background:none;border:0;font-size:22px;color:var(--warn)}
+.foot{color:var(--mute);font-size:11px;text-align:center;margin-top:22px;line-height:1.6}
+.empty{padding:16px;text-align:center;color:var(--mute)}
+.skel{height:60px;border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.03),rgba(255,255,255,.08),rgba(255,255,255,.03));background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:8px}
+@keyframes sk{to{background-position:-200% 0}}
 </style>
 </head>
 <body>
-<header><h1>📊 Signal Saham</h1><span class="upd" id="upd">memuat…</span></header>
-<div class="tabs">
-  <button class="on" data-f="ALL">Semua</button><button data-f="BUY">BUY</button><button data-f="SELL">SELL</button>
+<header>
+  <div class="logo">GO-SIGNAL<small>HALAL SCALP RADAR</small></div>
+  <button class="btn" id="refresh">⟳ Refresh</button>
+</header>
+
+<section class="status">
+  <div class="glass stat"><div class="k">Market US</div><div class="v" id="sess">—</div><div class="sub" id="sessSub"></div></div>
+  <div class="glass stat"><div class="k">Mood Market</div><div class="v" id="moodLbl">—</div><div class="mood" id="mood"></div></div>
+  <div class="glass stat"><div class="k">Waktu NY / MY</div><div class="v" id="clock">—</div></div>
+  <div class="glass stat"><div class="k">Data kemaskini</div><div class="v" id="upd">—</div><div class="sub" id="crit"></div></div>
+</section>
+
+<h2>🔥 Trending Halal Hari Ini <span class="tag">harga murah · volume tinggi</span></h2>
+<div class="rail" id="trend"><div class="skel" style="min-width:150px;height:120px"></div><div class="skel" style="min-width:150px;height:120px"></div></div>
+
+<h2>📡 Radar Scalp</h2>
+<div class="filters" id="filters">
+  <button class="on" data-f="all">Semua</button>
+  <button data-f="strong">⚡ Setup Kuat</button>
+  <button data-f="buy">BUY 5m</button>
+  <button data-f="gap">Gap Up</button>
+  <button data-f="vol">Volume 2x+</button>
+  <button data-f="fav">⭐ Kegemaran</button>
 </div>
-<main id="list"></main>
-<p class="foot">Data Yahoo Finance, scan lepas pasaran tutup. Bukan nasihat kewangan.</p>
+<div id="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+
+<p class="foot">Data Yahoo Finance (lewat ~15 min), refresh setiap 15 min masa market buka.<br>
+Status syariah = saringan automatik anggaran; sahkan di Musaffa/Zoya.<br><b>Bukan nasihat kewangan.</b> Trade dengan risiko sendiri.</p>
+
+<div id="sheet"><div id="panel"></div></div>
+
 <script>
-let data = [], filt = "ALL";
+const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function spark(p, sig) {
-  if (!p || p.length < 2) return "";
-  const w = 90, h = 30, lo = Math.min(...p), hi = Math.max(...p), r = hi - lo || 1;
-  const pts = p.map((v, i) => `${(i / (p.length - 1) * w).toFixed(1)},${(h - (v - lo) / r * h).toFixed(1)}`).join(" ");
-  const col = p.at(-1) >= p[0] ? "var(--buy)" : "var(--sell)";
-  return `<svg width="${w}" height="${h}"><polyline fill="none" stroke="${col}" stroke-width="1.6" points="${pts}"/></svg>`;
+const fmt = (v, d=2) => v == null ? "—" : Number(v).toFixed(d);
+const pct = v => v == null ? "—" : `<span class="${v>=0?"up":"dn"}">${v>=0?"+":""}${Number(v).toFixed(2)}%</span>`;
+const pxd = v => v == null ? 2 : (v < 2 ? 4 : 2);
+const favs = new Set(JSON.parse(localStorage.getItem("gs_fav") || "[]"));
+const saveFav = () => localStorage.setItem("gs_fav", JSON.stringify([...favs]));
+let S = null, filt = "all", cur = null, curTf = localStorage.getItem("gs_tf") || "5m", chart = null;
+
+/* ---------- Jam & sesi market ---------- */
+function nyParts(){
+  const f = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour12:false,weekday:"short",hour:"2-digit",minute:"2-digit"});
+  const p = Object.fromEntries(f.formatToParts(new Date()).map(x=>[x.type,x.value]));
+  return {wd:p.weekday,h:+p.hour%24,m:+p.minute};
 }
-function render() {
-  const rows = data.filter(s => filt === "ALL" || s.signal === filt);
-  document.getElementById("list").innerHTML = rows.length ? rows.map(s => `
-    <div class="card">
-      <div class="row">
-        <div><div class="tk">${esc(s.nama)}</div><div class="nm">${esc(s.ticker)} · skor ${s.skor > 0 ? "+" : ""}${s.skor} · RSI ${s.rsi}</div></div>
-        ${spark(s.sparkline)}
-        <div class="px"><div>${s.harga}</div><div class="chg ${s["ubah%"] >= 0 ? "up" : "dn"}">${s["ubah%"] >= 0 ? "+" : ""}${s["ubah%"]}%</div></div>
-        <span class="pill ${s.signal}">${s.signal}</span>
-      </div>
-      ${s.sebab ? `<div class="why">${esc(s.sebab)}</div>` : ""}
-    </div>`).join("") : `<div class="card nm">Takde saham dalam kategori ni.</div>`;
+function session(){
+  const {wd,h,m} = nyParts(), t = h*60+m, wk = !["Sat","Sun"].includes(wd);
+  if (!wk) return ["TUTUP","#8a90b4","Hujung minggu"];
+  if (t>=570 && t<960) return ["BUKA","#2dfc9b",`Tutup dalam ${Math.floor((960-t)/60)}j ${(960-t)%60}m`];
+  if (t>=240 && t<570) return ["PRE-MARKET","#fbbf24",`Buka dalam ${Math.floor((570-t)/60)}j ${(570-t)%60}m`];
+  if (t>=960 && t<1200) return ["AFTER-HOURS","#8b5cf6","Market dah tutup"];
+  return ["TUTUP","#8a90b4", t<240 ? `Buka dalam ${Math.floor((570-t)/60)}j ${(570-t)%60}m` : "Buka esok 9:30 NY"];
 }
-document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
-  document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
-  b.classList.add("on"); filt = b.dataset.f; render();
-});
-fetch("signals.json?t=" + Date.now()).then(r => r.json()).then(j => {
-  data = j.saham || [];
-  document.getElementById("upd").textContent = "kemaskini " + new Date(j.dikemaskini).toLocaleString("ms-MY", {dateStyle:"medium", timeStyle:"short"});
-  render();
-}).catch(() => { document.getElementById("upd").textContent = "gagal muat data"; });
+function tick(){
+  const [lbl,col,sub] = session();
+  $("#sess").innerHTML = `<span class="dot ${lbl==="BUKA"?"pulse":""}" style="background:${col};color:${col}"></span>${lbl}`;
+  $("#sessSub").textContent = sub;
+  const ny = new Date().toLocaleTimeString("en-GB",{timeZone:"America/New_York",hour:"2-digit",minute:"2-digit"});
+  const my = new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Kuala_Lumpur",hour:"2-digit",minute:"2-digit"});
+  $("#clock").textContent = `${ny} / ${my}`;
+}
+setInterval(tick, 15000); tick();
+
+/* ---------- Ringkasan ---------- */
+function ring(conf){
+  const p = Math.round(conf*100), c = p>=83?"var(--buy)":p>=50?"var(--warn)":"var(--sell)";
+  return `<div class="ring" style="--p:${p};--c:${c}"><span>${p}</span></div>`;
+}
+function spark(p){
+  if (!p || p.length<2) return "";
+  const w=120,h=34,lo=Math.min(...p),hi=Math.max(...p),r=hi-lo||1;
+  const pts=p.map((v,i)=>`${(i/(p.length-1)*w).toFixed(1)},${(h-(v-lo)/r*h).toFixed(1)}`).join(" ");
+  const col=p.at(-1)>=p[0]?"#2dfc9b":"#ff4d6d";
+  return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="g${col.slice(1)}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><polygon fill="url(#g${col.slice(1)})" points="0,${h} ${pts} ${w},${h}"/><polyline fill="none" stroke="${col}" stroke-width="1.6" points="${pts}"/></svg>`;
+}
+function renderTop(){
+  const m = S.mood || {};
+  const mc = m.label==="BULLISH"?"up":m.label==="BEARISH"?"dn":"mute";
+  $("#moodLbl").innerHTML = `<span class="${mc}">${m.label||"—"}</span>`;
+  $("#mood").innerHTML = (m.indeks||[]).map(i=>`<span class="chip">${i.ticker} ${pct(i["ubah%"])}</span>`).join("");
+  const d = new Date(S.dikemaskini);
+  $("#upd").textContent = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  const mins = Math.round((Date.now()-d)/60000);
+  $("#crit").textContent = `${mins} min lepas · $${S.tetapan.harga[0]}-$${S.tetapan.harga[1]}`;
+  const by = Object.fromEntries(S.saham.map(s=>[s.ticker,s]));
+  $("#trend").innerHTML = S.trending.map(t=>by[t]).filter(Boolean).map(s=>`
+    <div class="glass tcard" data-t="${esc(s.ticker)}">
+      <div class="row"><span class="tk">${esc(s.ticker)}</span><span class="halal">HALAL</span></div>
+      <div class="big">$${fmt(s.harga,pxd(s.harga))}</div>
+      <div class="row sub"><span>${pct(s["ubah%"])}</span><span>RVOL <b class="mono">${fmt(s.rvol,1)}x</b></span></div>
+      ${spark(s.spark)}
+      <div class="row sub"><span>Keyakinan</span><b class="mono" style="color:${s.keyakinan>=.83?"var(--buy)":s.keyakinan>=.5?"var(--warn)":"var(--sell)"}">${Math.round(s.keyakinan*100)}%</b></div>
+    </div>`).join("") || `<div class="empty">Takde data trending.</div>`;
+}
+function renderList(){
+  let rows = S.saham.slice();
+  if (filt==="strong") rows = rows.filter(s=>s.keyakinan>=.83);
+  if (filt==="buy") rows = rows.filter(s=>s.signal["5m"]==="BUY");
+  if (filt==="gap") rows = rows.filter(s=>(s["gap%"]||0)>=2).sort((a,b)=>b["gap%"]-a["gap%"]);
+  if (filt==="vol") rows = rows.filter(s=>(s.rvol||0)>=2).sort((a,b)=>b.rvol-a.rvol);
+  if (filt==="fav") rows = rows.filter(s=>favs.has(s.ticker));
+  $("#list").innerHTML = rows.map(s=>{
+    const sig = s.signal["5m"] || s.signal["1H"] || "HOLD";
+    return `<div class="glass item" data-t="${esc(s.ticker)}">
+      ${ring(s.keyakinan)}
+      <div><div><span class="tk" style="font-size:13px">${esc(s.ticker)}</span>${favs.has(s.ticker)?" ⭐":""}</div>
+        <div class="sub">${esc(s.nama).slice(0,26)}</div>
+        <div class="sub mono">Gap ${pct(s["gap%"])} · RVOL ${fmt(s.rvol,1)}x</div></div>
+      <div style="text-align:right"><div class="mono" style="font-weight:700">$${fmt(s.harga,pxd(s.harga))}</div><div class="sub">${pct(s["ubah%"])}</div>
+        <span class="pill ${sig}">${sig}</span></div>
+    </div>`;}).join("") || `<div class="glass empty">Takde saham dalam tapisan ni.</div>`;
+}
+
+/* ---------- Detail ---------- */
+async function openStock(t){
+  cur = await fetch(`data/${t}.json?t=${Date.now()}`).then(r=>r.json());
+  if (!cur.tf[curTf]) curTf = cur.tf["5m"] ? "5m" : Object.keys(cur.tf)[0];
+  $("#sheet").classList.add("open"); document.body.style.overflow="hidden";
+  renderDetail();
+}
+function closeSheet(){ $("#sheet").classList.remove("open"); document.body.style.overflow=""; if(chart){chart.remove();chart=null;} }
+$("#sheet").addEventListener("click", e => { if (e.target.id==="sheet") closeSheet(); });
+
+function renderDetail(){
+  const c = cur, st = c.stats||{}, d = c.tf[curTf], lv = d.tahap||{};
+  const dp = pxd(d.harga);
+  const fav = favs.has(c.ticker);
+  $("#panel").innerHTML = `
+    <div class="grab"></div>
+    <div class="row">
+      <div><span class="tk" style="font-size:22px">${esc(c.ticker)}</span><span class="halal">HALAL*</span>
+        <div class="sub">${esc(c.nama)} · ${esc(c.meta?.sektor||"")}</div></div>
+      <div style="text-align:right"><button class="star" id="fav">${fav?"★":"☆"}</button><button class="btn" id="close">✕</button></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="big" style="margin:0">$${fmt(st.harga ?? d.harga,dp)} <span style="font-size:14px">${pct(st["ubah%"])}</span></div>
+      <span class="pill ${d.signal}" style="font-size:12px">${d.signal} ${curTf}</span>
+    </div>
+    <div class="mood">
+      <span class="chip">Gap ${pct(st["gap%"])}</span><span class="chip">RVOL ${fmt(st.rvol,1)}x</span>
+      <span class="chip">H ${fmt(st.hi,dp)}</span><span class="chip">L ${fmt(st.lo,dp)}</span>
+      <span class="chip">RSI ${fmt(d.rsi,0)}</span>${d.vwap_now?`<span class="chip">VWAP ${fmt(d.vwap_now,dp)}</span>`:""}
+    </div>
+    <div class="tfs" id="tfs">${["1m","5m","15m","1j","4j","1H"].map(k=>`<button data-k="${k}" class="${k===curTf?"on":""}" ${c.tf[k]?"":"disabled style='opacity:.3'"}>${k}</button>`).join("")}</div>
+    <div id="chart"></div>
+    <div class="legend"><span><i style="background:#22d3ee"></i>MA20</span><span><i style="background:#f472b6"></i>MA50</span>${d.vwap?`<span><i style="background:#fbbf24"></i>VWAP</span>`:""}<span><i style="background:#2dfc9b"></i>Target</span><span><i style="background:#ff4d6d"></i>Cut loss</span></div>
+
+    <div class="glass card">
+      <h3>🎯 Pelan Trade (${curTf}) · ${esc(lv.aksi||"")}</h3>
+      ${lv.entry ? `<div class="plan">
+        <div><div class="k">Entry</div><div class="v">${fmt(lv.entry,dp)}</div><div class="sub">zon ${fmt(lv.zon?.[0],dp)}-${fmt(lv.zon?.[1],dp)}</div></div>
+        <div><div class="k">Cut Loss</div><div class="v dn">${fmt(lv.stop,dp)}</div><div class="sub">-${fmt(lv["risiko%"])}%</div></div>
+        <div><div class="k">Target</div><div class="v up">${fmt(lv.target,dp)}</div><div class="sub">R:R 1:${fmt(lv.rr,0)}</div></div>
+      </div>` : `<div class="sub">Signal SELL: jangan masuk / ambil untung kalau dah pegang.</div>`}
+    </div>
+
+    ${lv.entry ? `<div class="glass card"><h3>🧮 Kalkulator Saiz Posisi</h3>
+      <div class="calc">
+        <div><label>Modal (USD)</label><input id="cap" inputmode="decimal" value="${localStorage.getItem("gs_cap")||1000}"></div>
+        <div><label>Risiko per trade (%)</label><input id="risk" inputmode="decimal" value="${localStorage.getItem("gs_risk")||1}"></div>
+      </div><div id="calcOut" class="mono"></div></div>` : ""}
+
+    <div class="glass card"><div class="row"><h3 style="margin:0">✅ Setup Checklist (${esc(S?.tetapan?.setup_tf||"5m")})</h3>${ring(c.keyakinan)}</div>
+      ${(c.checklist||[]).map(x=>`<div class="check ${x.lulus?"ok":"no"}"><b>${x.lulus?"✓":"✕"}</b>${esc(x.syarat)}</div>`).join("")}
+    </div>
+
+    <div class="glass card"><h3>🧠 Nota & Nasihat</h3>${(c.nota||[]).map(n=>`<div class="note">${esc(n)}</div>`).join("")}
+      ${d.sebab?`<div class="note sub">Isyarat ${curTf}: ${esc(d.sebab)}</div>`:""}</div>
+
+    <div class="glass card news"><h3>📰 Berita (BM)</h3>
+      ${(c.news||[]).map(n=>`<a href="${esc(n.url)}" target="_blank" rel="noopener"><div class="t">${esc(n.tajuk)}</div>${n.ringkas?`<div class="s">${esc(n.ringkas)}</div>`:""}<div class="s">${esc(n.sumber)} · ${n.masa?new Date(n.masa).toLocaleString("ms-MY",{dateStyle:"short",timeStyle:"short"}):""}</div></a>`).join("") || `<div class="sub">Takde berita terkini.</div>`}
+    </div>
+
+    <div class="glass card"><h3>🕌 Status Syariah</h3><div class="sub">Saringan automatik: ${esc(c.meta?.syariah||"—")} · ${esc(c.meta?.industri||"")}</div>
+      <div class="links">
+        <a class="btn" href="https://musaffa.com/stock/${encodeURIComponent(c.ticker)}" target="_blank" rel="noopener">Semak Musaffa</a>
+        <a class="btn" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(c.ticker)}" target="_blank" rel="noopener">TradingView</a>
+      </div></div>
+    <p class="foot">Bukan nasihat kewangan. Sentiasa guna cut loss.</p>`;
+
+  $("#close").onclick = closeSheet;
+  $("#fav").onclick = () => { favs.has(c.ticker)?favs.delete(c.ticker):favs.add(c.ticker); saveFav(); renderDetail(); renderList(); };
+  $("#tfs").onclick = e => { const k=e.target.dataset?.k; if(k && c.tf[k]){ curTf=k; localStorage.setItem("gs_tf",k); renderDetail(); } };
+  if (lv.entry) {
+    const calc = () => {
+      const cap=+$("#cap").value||0, rk=+$("#risk").value||0; localStorage.setItem("gs_cap",cap); localStorage.setItem("gs_risk",rk);
+      const riskUsd=cap*rk/100, per=lv.entry-lv.stop, sh=per>0?Math.floor(riskUsd/per):0, maxSh=Math.floor(cap/lv.entry), n=Math.min(sh,maxSh);
+      $("#calcOut").innerHTML = `Beli <b style="color:var(--cyan);font-size:18px">${n}</b> unit (≈ $${fmt(n*lv.entry)})<br>
+        <span class="dn">Rugi maks: -$${fmt(n*per)}</span> · <span class="up">Untung target: +$${fmt(n*(lv.target-lv.entry))}</span>`;
+    };
+    $("#cap").oninput = calc; $("#risk").oninput = calc; calc();
+  }
+  drawChart(d, lv);
+}
+
+function drawChart(d, lv){
+  if (chart) { chart.remove(); chart = null; }
+  if (!window.LightweightCharts) { $("#chart").innerHTML = `<div class="empty">Graf tak dapat dimuat (offline?)</div>`; return; }
+  const off = -new Date().getTimezoneOffset()*60, el = $("#chart");
+  chart = LightweightCharts.createChart(el, {
+    width: el.clientWidth, height: 300,
+    layout:{background:{type:"solid",color:"rgba(8,10,22,.9)"},textColor:"#8a90b4",fontFamily:"JetBrains Mono"},
+    grid:{vertLines:{color:"rgba(120,140,255,.06)"},horzLines:{color:"rgba(120,140,255,.06)"}},
+    rightPriceScale:{borderColor:"rgba(120,140,255,.15)"},
+    timeScale:{borderColor:"rgba(120,140,255,.15)",timeVisible:!["1H"].includes(curTf),secondsVisible:false},
+    crosshair:{mode:0}
+  });
+  const cs = chart.addCandlestickSeries({upColor:"#2dfc9b",downColor:"#ff4d6d",borderVisible:false,wickUpColor:"#2dfc9b",wickDownColor:"#ff4d6d"});
+  cs.setData(d.candles.map(([t,o,h,l,c])=>({time:t+off,open:o,high:h,low:l,close:c})));
+  const vol = chart.addHistogramSeries({priceFormat:{type:"volume"},priceScaleId:"v"});
+  chart.priceScale("v").applyOptions({scaleMargins:{top:.82,bottom:0}});
+  vol.setData(d.candles.map(([t,o,h,l,c,v])=>({time:t+off,value:v,color:c>=o?"rgba(45,252,155,.35)":"rgba(255,77,109,.35)"})));
+  const line = (arr,col,w=1.5) => { if(!arr||!arr.length) return; const s=chart.addLineSeries({color:col,lineWidth:w,priceLineVisible:false,lastValueVisible:false}); s.setData(arr.map(([t,v])=>({time:t+off,value:v}))); };
+  line(d.ma_fast,"#22d3ee"); line(d.ma_slow,"#f472b6"); line(d.vwap,"#fbbf24",2);
+  if (lv.entry){
+    cs.createPriceLine({price:lv.entry,color:"#8b5cf6",lineWidth:1,lineStyle:2,axisLabelVisible:true,title:"Entry"});
+    cs.createPriceLine({price:lv.stop,color:"#ff4d6d",lineWidth:1,lineStyle:2,axisLabelVisible:true,title:"CL"});
+    cs.createPriceLine({price:lv.target,color:"#2dfc9b",lineWidth:1,lineStyle:2,axisLabelVisible:true,title:"TP"});
+  }
+  chart.timeScale().fitContent();
+  new ResizeObserver(()=>chart && chart.applyOptions({width:el.clientWidth})).observe(el);
+}
+
+/* ---------- Muat data ---------- */
+async function load(){
+  try{
+    S = await fetch(`data/summary.json?t=${Date.now()}`).then(r=>r.json());
+    renderTop(); renderList();
+  }catch(e){ $("#list").innerHTML = `<div class="glass empty">Data belum ada. Scan pertama sedang dijana…</div>`; }
+}
+$("#filters").onclick = e => { const b=e.target.closest("button"); if(!b) return;
+  document.querySelectorAll("#filters button").forEach(x=>x.classList.remove("on")); b.classList.add("on"); filt=b.dataset.f; renderList(); };
+document.addEventListener("click", e => { const c=e.target.closest("[data-t]"); if(c && !$("#sheet").contains(c)) openStock(c.dataset.t); });
+$("#refresh").onclick = () => { $("#refresh").textContent="⟳ …"; load().then(()=>$("#refresh").textContent="⟳ Refresh"); };
+load().then(()=>{ const h=decodeURIComponent(location.hash.slice(1)); if(h) openStock(h); }); setInterval(load, 60000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>

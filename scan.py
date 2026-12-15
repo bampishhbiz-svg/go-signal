@@ -12,8 +12,10 @@ from data import fetch
 from indicators import add_indicators
 from signals import score
 from notify import format_signals, send_telegram
+from universe import get_universe
 
 DOCS = Path(__file__).parent / "docs"
+NAMES = {}
 
 
 def scan(tickers):
@@ -27,7 +29,7 @@ def scan(tickers):
         last = s.iloc[-1]
         rows.append({
             "ticker": t,
-            "nama": C.NAMES.get(t, t),
+            "nama": NAMES.get(t, C.NAMES.get(t, t)),
             "tarikh": str(last.name.date()),
             "harga": round(float(last["Close"]), 3),
             "ubah%": round(float(last["Close"] / s["Close"].iloc[-2] - 1) * 100, 2),
@@ -52,7 +54,13 @@ def save_dashboard(res):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    res = scan(args or C.WATCHLIST)
+    if args:
+        tickers = args
+    else:
+        uni = get_universe()
+        NAMES.update({u["ticker"]: u["nama"] for u in uni})
+        tickers = [u["ticker"] for u in uni]
+    res = scan(tickers)
     pd.set_option("display.width", 200, "display.max_colwidth", 80)
     if not res.empty:
         print(res.drop(columns=["sparkline"]).to_string(index=False))

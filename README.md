@@ -55,3 +55,8 @@ Dalam repo: **Settings > Secrets and variables > Actions**
 
 ### Uji terus
 Tab **Actions > Scan harian > Run workflow**. Dalam seminit mesej patut masuk Telegram.
+
+## Dashboard GO-SIGNAL (scalping)
+- `universe.py`: setiap hari cari saham US $1-$20, volume purata > 1 juta, lulus saringan syariah asas (sektor + hutang/tunai < 33% market cap). Ubah dalam `config.py`.
+- `build_dashboard.py`: setiap 15 minit masa market buka (workflow *Dashboard live*), kira 6 timeframe (1m, 5m, 15m, 1j, 4j, 1H), VWAP, gap, RVOL, entry/cut loss/target ikut ATR, setup checklist, nota nasihat, berita BM, dan hantar alert Telegram untuk setup kuat.
+- Status syariah ialah anggaran automatik. Sentiasa sahkan di Musaffa / Zoya.
