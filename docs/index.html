@@ -109,6 +109,26 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
 .empty{padding:16px;text-align:center;color:var(--mute)}
 .skel{height:60px;border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.03),rgba(255,255,255,.08),rgba(255,255,255,.03));background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:8px}
 @keyframes sk{to{background-position:-200% 0}}
+
+.entryzone{margin:6px 0 4px}
+.ebox{padding:16px;margin-bottom:10px;border-radius:20px;position:relative;overflow:hidden}
+.ebox.go{background:linear-gradient(135deg,rgba(45,252,155,.22),rgba(34,211,238,.12));border:2px solid var(--buy);box-shadow:0 0 28px rgba(45,252,155,.35);animation:glow 1.6s ease-in-out infinite}
+.ebox.wait{background:linear-gradient(135deg,rgba(251,191,36,.16),rgba(139,92,246,.08));border:2px solid rgba(251,191,36,.7)}
+.ebox.no{background:rgba(255,77,109,.08);border:2px solid rgba(255,77,109,.5)}
+.ebox.off{background:rgba(255,255,255,.04);border:2px solid var(--line)}
+@keyframes glow{50%{box-shadow:0 0 44px rgba(45,252,155,.6)}}
+.ebox .head{font:800 22px Orbitron;letter-spacing:1px;line-height:1.2}
+.ebox.go .head{color:var(--buy);text-shadow:0 0 14px rgba(45,252,155,.6)}
+.ebox.wait .head{color:var(--warn)} .ebox.no .head{color:var(--sell)} .ebox.off .head{color:var(--mute)}
+.ebox .why{font-size:16px;font-weight:600;margin-top:8px;line-height:1.45}
+.ebox .lv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.ebox .lv div{background:rgba(0,0,0,.28);border-radius:12px;padding:8px;text-align:center}
+.ebox .lv .k{font-size:11px;color:var(--mute);letter-spacing:1px}
+.ebox .lv .v{font:800 18px "JetBrains Mono"}
+.ebox .tk{font-size:20px}
+.est{font:800 9px Orbitron;letter-spacing:.5px;padding:3px 6px;border-radius:6px;display:inline-block;margin-top:4px}
+.est.go{background:var(--buy);color:#04110a;animation:glow 1.6s infinite} .est.wait{background:rgba(251,191,36,.2);color:var(--warn)}
+.est.no{background:rgba(255,77,109,.14);color:var(--sell)} .est.off{background:rgba(255,255,255,.06);color:var(--mute)}
 </style>
 </head>
 <body>
@@ -123,6 +143,9 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
   <div class="glass stat"><div class="k">Waktu NY / MY</div><div class="v" id="clock">—</div></div>
   <div class="glass stat"><div class="k">Data kemaskini</div><div class="v" id="upd">—</div><div class="sub" id="crit"></div></div>
 </section>
+
+<h2>⚡ Peluang Entry Sekarang <span class="tag">kemaskini setiap saat</span></h2>
+<div id="entryNow" class="entryzone"></div>
 
 <h2>🔥 Trending Halal Hari Ini <span class="tag">harga murah · volume tinggi</span></h2>
 <div class="rail" id="trend"><div class="skel" style="min-width:150px;height:120px"></div><div class="skel" style="min-width:150px;height:120px"></div></div>
@@ -223,7 +246,7 @@ function renderList(){
         <div class="sub">${esc(s.nama).slice(0,26)}</div>
         <div class="sub mono">Gap ${pct(s["gap%"])} · RVOL ${fmt(s.rvol,1)}x</div></div>
       <div style="text-align:right"><div class="mono" style="font-weight:700" data-lp="${esc(s.ticker)}">$${fmt(s.harga,pxd(s.harga))}</div><div class="sub" data-lc="${esc(s.ticker)}">${pct(s["ubah%"])}</div>
-        <span class="pill ${sig}">${sig}</span></div>
+        <span class="pill ${sig}">${sig}</span><br><span data-est="${esc(s.ticker)}" class="est off"></span></div>
     </div>`;}).join("") || `<div class="glass empty">Takde saham dalam tapisan ni.</div>`;
 }
 
@@ -232,7 +255,7 @@ async function openStock(t){
   cur = await fetch(`data/${t}.json?t=${Date.now()}`).then(r=>r.json());
   if (!cur.tf[curTf]) curTf = cur.tf["5m"] ? "5m" : Object.keys(cur.tf)[0];
   $("#sheet").classList.add("open"); document.body.style.overflow="hidden";
-  renderDetail(); liveSubscribe(); if (live[t]) livePnl(live[t].p);
+  renderDetail(); detailBanner(); liveSubscribe(); if (live[t]) livePnl(live[t].p);
 }
 function closeSheet(){ $("#sheet").classList.remove("open"); document.body.style.overflow=""; if(chart){chart.remove();chart=null;liveChart=null;} cur=null; }
 $("#sheet").addEventListener("click", e => { if (e.target.id==="sheet") closeSheet(); });
@@ -257,6 +280,7 @@ function renderDetail(){
       <span class="chip">H ${fmt(st.hi,dp)}</span><span class="chip">L ${fmt(st.lo,dp)}</span>
       <span class="chip">RSI ${fmt(d.rsi,0)}</span>${d.vwap_now?`<span class="chip">VWAP ${fmt(d.vwap_now,dp)}</span>`:""}
     </div>
+    <div id="entryBig" style="margin-top:10px"></div>
     <div id="livePnl" class="sub mono" style="margin-top:6px"></div>
     <div class="tfs" id="tfs">${["1m","5m","15m","1j","4j","1H"].map(k=>`<button data-k="${k}" class="${k===curTf?"on":""}" ${c.tf[k]?"":"disabled style='opacity:.3'"}>${k}</button>`).join("")}</div>
     <div id="chart"></div>
@@ -308,6 +332,7 @@ function renderDetail(){
     $("#cap").oninput = calc; $("#risk").oninput = calc; calc();
   }
   drawChart(d, lv);
+  detailBanner();
 }
 
 let liveChart = null;
@@ -341,6 +366,56 @@ function drawChart(d, lv){
   new ResizeObserver(()=>chart && chart.applyOptions({width:el.clientWidth})).observe(el);
 }
 
+
+
+/* ---------- Status ENTRY SEKARANG ---------- */
+function marketOpen(){ return session()[0] === "BUKA"; }
+function entryStatus(r, price){
+  const lv = r.tahap || {}, conf = r.keyakinan || 0, p = price ?? r.harga, vw = r.vwap;
+  const sig = (r.signal && (r.signal["5m"] || r.signal)) || "HOLD";
+  if (!marketOpen()) return {k:"off", head:"⏸️ MARKET TUTUP", why:"Tunggu market buka (10:30 malam waktu Malaysia). Guna masa ni untuk buat watchlist."};
+  if (!lv.entry || sig === "SELL") return {k:"no", head:"⛔ JANGAN MASUK", why:"Signal 5m SELL: momentum ke bawah. Kalau dah pegang, fikir untuk ambil untung / keluar."};
+  if (p <= lv.stop) return {k:"no", head:"⛔ JANGAN MASUK", why:`Harga ${fmt(p,pxd(p))} dah bawah paras cut loss ${fmt(lv.stop,pxd(p))}. Setup rosak.`};
+  if (vw && p < vw) return {k:"no", head:"⛔ BAWAH VWAP", why:`Harga ${fmt(p,pxd(p))} bawah VWAP ${fmt(vw,pxd(p))}: penjual kawal. Tunggu harga naik balik atas VWAP.`};
+  if (conf < 0.5) return {k:"no", head:"⛔ SETUP LEMAH", why:`Cuma ${Math.round(conf*100)}% syarat lulus. Jangan paksa, cari saham lain.`};
+  const chase = (p / lv.entry - 1) * 100;
+  if (chase > 0.6) return {k:"wait", head:"🟡 TUNGGU PULLBACK", why:`Harga dah lari ${fmt(chase,1)}% atas entry. Jangan kejar! Tunggu turun dekat ${fmt(lv.zon?.[0] ?? lv.entry,pxd(p))}-${fmt(lv.entry,pxd(p))}.`};
+  if (conf >= 0.83) return {k:"go", head:"🟢 ENTRY SEKARANG!", why:`Harga ${fmt(p,pxd(p))} dalam zon entry, atas VWAP, ${Math.round(conf*100)}% syarat lulus. Masuk dengan saiz kecil, pasang cut loss terus di ${fmt(lv.stop,pxd(p))}.`};
+  return {k:"wait", head:"🟡 HAMPIR SEDIA", why:`Harga dalam zon, tapi baru ${Math.round(conf*100)}% syarat lulus. Tunggu 1 candle 5m hijau tutup atas ${fmt(lv.entry,pxd(p))}.`};
+}
+const lp = r => live[r.ticker]?.p ?? r.harga;
+function renderEntryNow(){
+  if (!S) return;
+  const el = $("#entryNow"); if (!el) return;
+  const rows = S.saham.map(r => ({r, st: entryStatus(r, lp(r))}));
+  const go = rows.filter(x => x.st.k === "go").sort((a,b) => b.r.keyakinan - a.r.keyakinan);
+  const wait = rows.filter(x => x.st.k === "wait").sort((a,b) => b.r.keyakinan - a.r.keyakinan).slice(0, 3);
+  if (!marketOpen()) { el.innerHTML = `<div class="ebox off"><div class="head">⏸️ MARKET TUTUP</div><div class="why">Panel ni akan menyala hijau bila ada saham masuk zon entry masa market buka.</div></div>`; return; }
+  const card = ({r, st}) => { const lv = r.tahap || {}, p = lp(r), d = pxd(p); return `
+    <div class="ebox ${st.k}" data-t="${esc(r.ticker)}">
+      <div class="row"><span class="tk">${esc(r.ticker)}</span><span class="mono" style="font-weight:800;font-size:18px">$${fmt(p,d)} ${pct(r["ubah%"])}</span></div>
+      <div class="head" style="margin-top:6px">${st.head}</div>
+      <div class="why">${st.why}</div>
+      ${lv.entry ? `<div class="lv"><div><div class="k">ENTRY</div><div class="v">${fmt(lv.entry,d)}</div></div><div><div class="k">CUT LOSS</div><div class="v dn">${fmt(lv.stop,d)}</div></div><div><div class="k">TARGET</div><div class="v up">${fmt(lv.target,d)}</div></div></div>` : ""}
+    </div>`; };
+  el.innerHTML = go.length ? go.slice(0,3).map(card).join("") + (go.length > 3 ? `<div class="sub" style="text-align:center;margin-bottom:8px">+${go.length-3} lagi dalam Radar (filter ⚡ Setup Kuat)</div>` : "")
+    : `<div class="ebox off"><div class="head">😌 TAKDE ENTRY SESUAI SEKARANG</div><div class="why">Sabar. Jangan paksa trade. Calon paling dekat:</div></div>` + wait.map(card).join("");
+}
+function detailBanner(){
+  const el = $("#entryBig"); if (!el || !cur || !S) return;
+  const r = S.saham.find(x => x.ticker === cur.ticker); if (!r) { el.innerHTML = ""; return; }
+  const st = entryStatus(r, lp(r));
+  el.innerHTML = `<div class="ebox ${st.k}"><div class="head">${st.head}</div><div class="why">${st.why}</div></div>`;
+}
+setInterval(() => { renderEntryNow(); detailBanner(); renderEstBadges(); }, 3000);
+function renderEstBadges(){
+  if (!S) return;
+  document.querySelectorAll("[data-est]").forEach(el => {
+    const r = S.saham.find(x => x.ticker === el.dataset.est); if (!r) return;
+    const st = entryStatus(r, lp(r)); el.className = "est " + st.k;
+    el.textContent = {go:"ENTRY!", wait:"TUNGGU", no:"ELAK", off:"TUTUP"}[st.k];
+  });
+}
 
 /* ---------- LIVE realtime (Finnhub WebSocket) ---------- */
 const TF_SEC = {"1m":60,"5m":300,"15m":900,"1j":3600};
@@ -432,7 +507,7 @@ liveConnect();
 async function load(){
   try{
     S = await fetch(`data/summary.json?t=${Date.now()}`).then(r=>r.json());
-    renderTop(); renderList(); liveSubscribe(); paintLive(true);
+    renderTop(); renderList(); renderEntryNow(); renderEstBadges(); liveSubscribe(); paintLive(true);
   }catch(e){ $("#list").innerHTML = `<div class="glass empty">Data belum ada. Scan pertama sedang dijana…</div>`; }
 }
 $("#filters").onclick = e => { const b=e.target.closest("button"); if(!b) return;

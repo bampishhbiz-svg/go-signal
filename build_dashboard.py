@@ -356,6 +356,7 @@ def main():
             "keyakinan": conf, "tahap": m.get("tahap"),
             "spark": [c[4] for c in tfs["1H"]["candles"][-30:]],
             "syariah": meta[t].get("syariah", ""),
+            "vwap": m.get("vwap_now"), "rsi": m.get("rsi"),
         }
         row["trend_skor"] = round(max(row["ubah%"], 0) * min(max(row["rvol"] or 0.5, 0.5), 6) + conf * 10, 2)
         rows.append(row)
