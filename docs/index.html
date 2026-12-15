@@ -439,7 +439,31 @@ $("#filters").onclick = e => { const b=e.target.closest("button"); if(!b) return
   document.querySelectorAll("#filters button").forEach(x=>x.classList.remove("on")); b.classList.add("on"); filt=b.dataset.f; renderList(); };
 document.addEventListener("click", e => { const c=e.target.closest("[data-t]"); if(c && !$("#sheet").contains(c)) openStock(c.dataset.t); });
 $("#refresh").onclick = () => { $("#refresh").textContent="⟳ …"; load().then(()=>$("#refresh").textContent="⟳ Refresh"); };
-load().then(()=>{ const h=decodeURIComponent(location.hash.slice(1)); if(h) openStock(h); }); setInterval(load, 60000);
+/* Set API key melalui link: .../#key=XXXX (key tak masuk repo, simpan dalam fon je) */
+async function pickKey(raw){
+  const cands = [raw];
+  if (raw.length === 40) cands.unshift(raw.slice(0,20), raw.slice(20));
+  for (const k of cands) {
+    try {
+      const r = await fetch(`https://finnhub.io/api/v1/quote?symbol=AAPL&token=${encodeURIComponent(k)}`);
+      if (r.ok) return k;
+    } catch(e) { return cands[0]; }
+  }
+  return cands[0];
+}
+(async () => {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.startsWith("key=")) {
+    history.replaceState(null, "", location.pathname);
+    const k = await pickKey(h.slice(4).trim());
+    localStorage.setItem("gs_fh", k); liveConnect();
+    await load();
+    const b = $("#liveBadge"); b.title = "API key disimpan";
+    return;
+  }
+  await load();
+  if (h) openStock(h);
+})(); setInterval(load, 60000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
