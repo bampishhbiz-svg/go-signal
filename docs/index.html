@@ -148,7 +148,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt = (v, d=2) => v == null ? "—" : Number(v).toFixed(d);
 const pct = v => v == null ? "—" : `<span class="${v>=0?"up":"dn"}">${v>=0?"+":""}${Number(v).toFixed(2)}%</span>`;
-const pxd = v => v == null ? 2 : (v < 2 ? 4 : 2);
+const pxd = v => v == null ? 2 : (v < 10 ? 3 : 2);
 const favs = new Set(JSON.parse(localStorage.getItem("gs_fav") || "[]"));
 const saveFav = () => localStorage.setItem("gs_fav", JSON.stringify([...favs]));
 let S = null, filt = "all", cur = null, curTf = localStorage.getItem("gs_tf") || "5m", chart = null;

@@ -52,9 +52,11 @@ def levels(row) -> dict:
         return {"aksi": "ELAK / KELUAR", "entry": None, "zon": None, "stop": None, "target": None, "rr": None}
     low_zone = max(px - 0.5 * atr, float(ma)) if ma == ma and ma is not None and ma < px else px - 0.5 * atr
     entry = px
-    stop = entry - C.STOP_ATR * atr
+    risk = max(C.STOP_ATR * atr, px * C.MIN_STOP_PCT)   # elak cut loss terlalu rapat
+    stop = entry - risk
     target = entry + C.TARGET_R * (entry - stop)
     aksi = "BELI" if row["signal"] == "BUY" else "TUNGGU"
-    return {"aksi": aksi, "entry": round(entry, 2), "zon": [round(low_zone, 2), round(px, 2)],
-            "stop": round(stop, 2), "target": round(target, 2), "rr": C.TARGET_R,
+    d = 2 if px >= 10 else 3
+    return {"aksi": aksi, "entry": round(entry, d), "zon": [round(low_zone, d), round(px, d)],
+            "stop": round(stop, d), "target": round(target, d), "rr": C.TARGET_R,
             "risiko%": round((entry - stop) / entry * 100, 2)}

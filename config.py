@@ -90,6 +90,7 @@ TRENDING_TOP = 8
 ATR_PERIOD = 14
 STOP_ATR = 1.5     # cut loss = entry - 1.5 x ATR
 TARGET_R = 2.0     # target = entry + 2 x risiko (R:R 1:2)
+MIN_STOP_PCT = 0.006  # cut loss sekurang-kurangnya 0.6% bawah entry
 
 # Berapa lama data sejarah nak tarik
 HISTORY_PERIOD = "2y"
