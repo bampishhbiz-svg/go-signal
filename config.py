@@ -137,3 +137,15 @@ EXCLUDE_INDUSTRY_WORDS = ["bank", "insurance", "credit", "mortgage", "capital ma
 # Alert Telegram intraday: hantar bila setup kuat muncul (maks bilangan per run)
 INTRADAY_ALERT_MIN_CONF = 0.83   # 5 daripada 6 syarat lulus
 INTRADAY_ALERT_MAX = 5
+
+# ---------- Peraturan entry ketat (rules.py) ----------
+R_MOOD_BEAR = -0.5       # purata SPY/QQQ/IWM bawah ni = market lemah
+R_MAX_DAY_GAIN = 15.0    # dah naik > 15% hari ni = extended, jangan kejar
+R_MAX_VWAP_DIST = 3.0    # harga > 3% atas VWAP = regang
+R_MAX_VWAP_ATR = 3.0     # atau > 3x ATR(5m) atas VWAP
+R_MIN_HOD_GAP = 1.0      # mesti >= 1% bawah high hari (atau dah pecah high)
+R_MIN_ROOM_R = 1.5       # ruang ke high hari mesti >= 1.5R
+R_MAX_RSI = 72
+R_MIN_RVOL = 1.5
+R_SKIP_OPEN_MIN = 15     # elak 15 minit pertama
+R_LAST_ENTRY_MIN = 360   # tiada entry baru selepas 3:30 petang NY

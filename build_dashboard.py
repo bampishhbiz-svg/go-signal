@@ -18,6 +18,7 @@ import config as C
 from indicators import add_indicators
 from signals import levels, score
 from universe import get_universe
+import rules
 
 OUT = Path(__file__).parent / "docs" / "data"
 BARS = 150
@@ -276,17 +277,96 @@ def market_mood(daily):
     return {"label": label, "purata%": round(avg, 2), "indeks": chips}
 
 
+def rule_ctx(tfs, stats, mood):
+    m = tfs.get(C.SETUP_TF) or {}
+    t15 = tfs.get("15m") or {}
+    h1 = tfs.get("1j") or {}
+    now_ny = pd.Timestamp.now(tz="America/New_York")
+    mins = (now_ny - (now_ny.normalize() + pd.Timedelta(hours=9, minutes=30))).total_seconds() / 60
+    last = lambda arr: arr[-1][1] if arr else None
+    return {
+        "price": stats.get("harga") or m.get("harga"), "vwap": m.get("vwap_now"),
+        "ma_fast": last(m.get("ma_fast")), "ma_slow": last(m.get("ma_slow")),
+        "rsi": m.get("rsi"), "macd_hist": m.get("macd_hist"), "atr": m.get("atr") or 0,
+        "rvol": stats.get("rvol"), "chg_day": stats.get("ubah%"), "hod": stats.get("hi"),
+        "signal": m.get("signal"),
+        "up_15m": bool(t15.get("atas_ma_slow")) or bool(t15.get("ma_naik")),
+        "up_1h": bool(h1.get("atas_ma_slow")) or bool(h1.get("ma_naik")),
+        "mins_open": mins, "mood": (mood or {}).get("purata%", 0),
+    }
+
+
 def entry_now(r):
-    """Sama dengan logik dashboard: ENTRY SEKARANG bila setup kuat, atas VWAP, bukan SELL."""
+    """Peraturan ketat (rules.py) + harga masih dalam zon entry."""
     lv = r.get("tahap") or {}
-    p, vw = r.get("harga"), r.get("vwap")
-    if not lv.get("entry") or r["signal"].get(C.SETUP_TF) == "SELL":
+    p = r.get("harga")
+    if not r.get("entry_ok") or not lv.get("entry") or p is None:
         return False
-    if p is None or p <= lv["stop"] or (vw and p < vw):
-        return False
-    if (p / lv["entry"] - 1) * 100 > 0.6:
-        return False
-    return r["keyakinan"] >= C.INTRADAY_ALERT_MIN_CONF
+    return (p / lv["entry"] - 1) * 100 <= 0.6 and p > lv["stop"]
+
+
+# ---------- Jurnal signal: rekod setiap alert & semak sendiri TP / CL ----------
+JOURNAL = OUT / "journal.json"
+
+
+def load_journal():
+    try:
+        return json.loads(JOURNAL.read_text()) if JOURNAL.exists() else []
+    except Exception:
+        return []
+
+
+def journal_add(j, r):
+    lv = r.get("tahap") or {}
+    j.append({"ticker": r["ticker"], "masa": datetime.now(timezone.utc).isoformat(timespec="minutes"),
+              "entry": lv.get("entry"), "stop": lv.get("stop"), "target": lv.get("target"),
+              "keyakinan": r.get("keyakinan"), "status": "BUKA", "R": None, "keluar_pada": None})
+
+
+def journal_update(j, raw_5m):
+    open_items = [x for x in j if x["status"] == "BUKA"]
+    if not open_items:
+        return j
+    need = sorted({x["ticker"] for x in open_items if x["ticker"] not in raw_5m})
+    extra = download(need, "5m", "5d") if need else {}
+    now_ny = pd.Timestamp.now(tz="America/New_York")
+    for x in open_items:
+        d = raw_5m.get(x["ticker"])
+        if d is None:
+            d = extra.get(x["ticker"])
+        if d is None or not x.get("entry") or not x.get("stop"):
+            continue
+        d = to_ny(d)
+        t0 = pd.Timestamp(x["masa"]).tz_convert("America/New_York")
+        bars = d[(d.index > t0) & (d.index.date == t0.date())]
+        risk = x["entry"] - x["stop"]
+        if risk <= 0:
+            x["status"] = "BATAL"
+            continue
+        for ts, b in bars.iterrows():
+            if b["Low"] <= x["stop"]:
+                x.update(status="CL", R=-1.0, keluar_pada=str(ts))
+                break
+            if b["High"] >= x["target"]:
+                x.update(status="TP", R=round((x["target"] - x["entry"]) / risk, 2), keluar_pada=str(ts))
+                break
+        else:
+            day_over = now_ny.date() > t0.date() or (now_ny.hour, now_ny.minute) >= (16, 0)
+            if day_over and len(bars):
+                c = float(bars["Close"].iloc[-1])
+                x.update(status="EOD", R=round((c - x["entry"]) / risk, 2), keluar_pada=str(bars.index[-1]))
+    return j
+
+
+def journal_stats(j):
+    done = [x for x in j if x["status"] in ("TP", "CL", "EOD")]
+    out = {"jumlah": len(j), "selesai": len(done), "buka": sum(x["status"] == "BUKA" for x in j)}
+    if done:
+        Rs = [x["R"] for x in done]
+        out.update({"menang%": round(sum(r > 0 for r in Rs) / len(Rs) * 100, 1),
+                    "purata_R": round(sum(Rs) / len(Rs), 2), "jumlah_R": round(sum(Rs), 1)})
+    out["terkini"] = list(reversed(j[-12:]))
+    return out
 
 
 def send_alerts(rows):
@@ -300,6 +380,11 @@ def send_alerts(rows):
     now = time.time()
     state = {k: v for k, v in state.items() if isinstance(v, (int, float)) and now - v < 60 * 60}
     fresh = [r for r in rows if entry_now(r) and r["ticker"] not in state]
+    if fresh:
+        j = load_journal()
+        for r in sorted(fresh, key=lambda r: r["keyakinan"], reverse=True)[:C.INTRADAY_ALERT_MAX]:
+            journal_add(j, r)
+        JOURNAL.write_text(json.dumps(j[-500:], ensure_ascii=False))
     fresh = sorted(fresh, key=lambda r: r["keyakinan"], reverse=True)[:C.INTRADAY_ALERT_MAX]
     if not fresh:
         print("[alert] takde entry baru")
@@ -311,7 +396,7 @@ def send_alerts(rows):
         link = f'<a href="{url}#{r["ticker"]}">{r["ticker"]}</a>' if url else r["ticker"]
         lines.append(
             f"\n<b>{link}</b> ${r['harga']} ({r['ubah%']:+.1f}%, RVOL {r['rvol']}x)\n"
-            f"✅ Keyakinan {int(r['keyakinan']*100)}% · atas VWAP\n"
+            f"✅ Lulus SEMUA penapis ketat · {int(r['keyakinan']*100)}% syarat · atas VWAP\n"
             f"🎯 Entry ~{lv.get('entry')}  🛑 CL {lv.get('stop')}  💰 TP {lv.get('target')}"
         )
         state[r["ticker"]] = now
@@ -367,6 +452,11 @@ def main():
         stats = day_stats(raw_daily.get(t), raw_5m.get(t))
         checks, conf = setup_checklist(tfs, stats)
         notes = make_notes(t, tfs, stats, conf, mood)
+        ok, _, sekatan, _ = rules.evaluate(rule_ctx(tfs, stats, mood), strict=True)
+        if sekatan:
+            notes.insert(0, "🚧 Belum boleh entry: " + "; ".join(sekatan) + ".")
+        else:
+            notes.insert(0, "✅ Lulus SEMUA penapis ketat. Boleh entry kalau harga masih dalam zon.")
         m = tfs.get(C.SETUP_TF) or tfs["1H"]
         row = {
             "ticker": t, "nama": meta[t].get("nama", t), "sektor": meta[t].get("sektor", ""),
@@ -378,6 +468,7 @@ def main():
             "spark": [c[4] for c in tfs["1H"]["candles"][-30:]],
             "syariah": meta[t].get("syariah", ""),
             "vwap": m.get("vwap_now"), "rsi": m.get("rsi"),
+            "entry_ok": ok, "sekatan": sekatan,
         }
         row["trend_skor"] = round(max(row["ubah%"], 0) * min(max(row["rvol"] or 0.5, 0.5), 6) + conf * 10, 2)
         rows.append(row)
@@ -401,12 +492,16 @@ def main():
         dct["news"] = news_by.get(t, [])
         (OUT / f"{t}.json").write_text(json.dumps(dct, ensure_ascii=False, separators=(",", ":")))
 
+    journal = journal_update(load_journal(), raw_5m)
+    JOURNAL.write_text(json.dumps(journal[-500:], ensure_ascii=False))
+
     trending = sorted(rows, key=lambda r: r["trend_skor"], reverse=True)[:C.TRENDING_TOP]
     summary = {
         "dikemaskini": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "mood": mood,
         "tetapan": {"harga": [C.MIN_PRICE, C.MAX_PRICE], "min_vol": C.MIN_AVG_VOLUME, "setup_tf": C.SETUP_TF},
         "trending": [r["ticker"] for r in trending],
+        "jurnal": journal_stats(journal),
         "saham": sorted(rows, key=lambda r: r["keyakinan"] * 100 + r["ubah%"], reverse=True),
     }
     (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, separators=(",", ":")))
