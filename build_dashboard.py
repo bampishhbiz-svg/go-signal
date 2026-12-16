@@ -608,8 +608,9 @@ def main():
     # Scalping: hanya kaunter yang 'in play' (laju / volume luar biasa). Yang bosan disorok.
     def in_play(r):
         e = r.get("ext") or {}
-        return bool(r.get("gainer")) or (r.get("rvol") or 0) >= C.INPLAY_MIN_RVOL \
-            or abs(r.get("ubah%") or 0) >= C.INPLAY_MIN_CHG or abs(e.get("ubah%") or 0) >= C.INPLAY_MIN_CHG
+        chg = r.get("ubah%") or 0   # scalp beli sahaja: yang naik
+        return bool(r.get("gainer")) or ((r.get("rvol") or 0) >= C.INPLAY_MIN_RVOL and chg > 0) \
+            or chg >= C.INPLAY_MIN_CHG or (e.get("ubah%") or 0) >= C.INPLAY_MIN_CHG
     play = [r for r in rows if in_play(r)]
     print(f"[inplay] {len(play)}/{len(rows)} kaunter laju")
     rows = play or rows
