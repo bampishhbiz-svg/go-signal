@@ -51,6 +51,7 @@ jobs:
               git push -q || echo "push gagal"
             fi
             hm=$(TZ=America/New_York date +%H%M); dow=$(TZ=America/New_York date +%u)
+            if [ "$dow" -le 5 ] && [ "$hm" -ge 300 ] && [ "$hm" -lt 400 ]; then echo "Awal sikit, tunggu pre-market 4am NY"; sleep $CYCLE_SECONDS; continue; fi
             if [ "$dow" -gt 5 ] || [ "$hm" -lt 400 ] || [ "$hm" -gt 2005 ]; then echo "Luar sesi (4am-8pm NY), berhenti."; break; fi
             if [ $SECONDS -gt $end ]; then echo "Had masa, berhenti."; break; fi
             wait=$((CYCLE_SECONDS - (SECONDS - start)))
