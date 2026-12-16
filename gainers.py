@@ -81,25 +81,20 @@ def movers(sesi, download):
         pool = {}
         for off in range(0, C.GAINER_POOL, 250):
             for r in _screen("dayvolume", 250, off, min_avgvol=C.GAINER_POOL_MIN_AVGVOL):
+                if not r.get("symbol"):
+                    continue
                 pool.setdefault(r["symbol"], r)
         pk, ck = ("preMarketPrice", "preMarketChangePercent") if sesi == "PRE" else ("postMarketPrice", "postMarketChangePercent")
-        have = {s: r for s, r in pool.items() if r.get(ck) is not None and r.get(pk)}
+        tk = "preMarketTime" if sesi == "PRE" else "postMarketTime"
+        fresh = lambda r: not r.get(tk) or time.time() - float(r[tk]) < 10 * 3600   # buang quote basi semalam
+        have = {s: r for s, r in pool.items() if r.get(ck) is not None and r.get(pk) and fresh(r)}
         print(f"[gainers] kolam {len(pool)}, medan {ck} ada pada {len(have)}")
-        need = [s for s in pool if s not in have or have[s][ck] >= C.GAINER_MIN_PCT]   # yang naik: perlu volume
-        d5 = download(need, "5m", "1d", prepost=True) if need else {}
-        for s, r in pool.items():
-            base = r.get("regularMarketPrice")   # luar waktu: harga tutup sesi biasa terakhir
-            if s in have:
-                m = {"harga": round(r[pk], 4), "naik%": round(r[ck], 2), "vol": 0, "hi": None, "asas": base}
-                m2 = ext_move(d5.get(s), base, sesi) if s in d5 else None
-                if m2:
-                    m["vol"], m["hi"] = m2["vol"], m2["hi"]
-                else:
-                    m["vol"] = None   # volume luar waktu tak diketahui
-            else:
-                m = ext_move(d5.get(s), base, sesi)
-            if m:
-                out.append((s, m))
+        # Volume 5m pre-market dari Yahoo selalunya 0, jadi tak boleh dipercayai: guna medan quote sahaja,
+        # dan purata volume 3 bulan sebagai ukuran kecairan.
+        for s, r in have.items():
+            out.append((s, {"harga": round(r[pk], 4), "naik%": round(r[ck], 2), "vol": None, "hi": None,
+                            "asas": r.get("regularMarketPrice"),
+                            "avg_vol": r.get("averageDailyVolume3Month") or r.get("averageDailyVolume10Day")}))
     out.sort(key=lambda x: x[1]["naik%"], reverse=True)
     return out
 
@@ -143,7 +138,8 @@ def get_gainers(sesi, download, top=None):
     min_vol = C.GAINER_MIN_VOL_PRE if sesi in ("PRE", "AFTER") else C.GAINER_MIN_VOL
     mv = [(s, m) for s, m in mv
           if m["naik%"] >= C.GAINER_MIN_PCT and C.GAINER_MIN_PRICE <= m["harga"] <= C.GAINER_MAX_PRICE
-          and (m["vol"] is None or m["vol"] >= min_vol)]
+          and (m["vol"] is None or m["vol"] >= min_vol)
+          and (m.get("avg_vol") is None or m["avg_vol"] >= C.GAINER_POOL_MIN_AVGVOL)]
     cache = _load_cache()
     out, checked = [], 0
     for s, m in mv:

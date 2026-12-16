@@ -23,6 +23,14 @@ jobs:
               print(r.get("symbol"), r.get("regularMarketPrice"), r.get("preMarketPrice"), r.get("preMarketChangePercent"))
           sesi = B.us_session()
           print("sesi", sesi)
+          pool = {}
+          for off in range(0, 2500, 250):
+              for r in gainers._screen("dayvolume", 250, off):
+                  pool[r["symbol"]] = r
+          print("kolam tanpa had avgvol:", len(pool))
+          for t in ["HCAI","NXL","GDHG","MB","YMAT","TGEN","EXK"]:
+              r = pool.get(t) or {}
+              print(t, t in pool, r.get("preMarketChangePercent"), r.get("preMarketTime"), r.get("averageDailyVolume3Month"), r.get("marketCap"))
           mv = gainers.movers(sesi, B.download)
           print("movers top 25:", [(s, m["naik%"], m["vol"], m["harga"]) for s, m in mv[:25]])
           print("HASIL:", [(g["ticker"], g["gainer"]["naik%"]) for g in gainers.get_gainers(sesi, B.download)])

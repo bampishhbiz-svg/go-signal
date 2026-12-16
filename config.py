@@ -166,8 +166,8 @@ GAINER_MIN_MCAP = 10_000_000  # small cap pun boleh (gainer biasanya kecil)
 GAINER_MIN_PCT = 5.0          # naik sekurang-kurangnya 5%
 GAINER_MIN_VOL = 500_000      # volume hari ni (market buka)
 GAINER_MIN_VOL_PRE = 30_000   # volume pre-market / after-hours
-GAINER_POOL = 1000            # saiz kolam luar waktu
-GAINER_POOL_MIN_AVGVOL = 100_000
+GAINER_POOL = 2500            # saiz kolam luar waktu (screener sahaja, laju)
+GAINER_POOL_MIN_AVGVOL = 50_000
 # Penilaian gainer (rules.gainer_verdict) - BELUM backtest, guna sebagai panduan
 G_MAX_RSI = 85
 G_MAX_VWAP_ATR = 3.0          # > 3x ATR atas VWAP = terlalu regang
