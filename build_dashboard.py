@@ -294,7 +294,7 @@ def ext_stats(d5, daily):
     last_t = d.index[-1]
     hm = last_t.hour * 100 + last_t.minute
     today = last_t.date()
-    dly = to_ny(daily) if daily.index.tz is not None else daily
+    dly = daily  # tarikh ikut index asal (jangan tukar zon: candle harian bertanda 00:00)
     dates = [i.date() for i in dly.index]
     if hm >= 1600:      # after-hours: banding dengan tutup hari ini
         sesi = "AFTER"

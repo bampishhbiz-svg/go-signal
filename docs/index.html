@@ -299,7 +299,12 @@ function renderDetail(){
     <div id="entryBig" style="margin-top:10px"></div>
     <div id="livePnl" class="sub mono" style="margin-top:6px"></div>
     <div class="tfs" id="tfs">${["1m","5m","15m","1j","4j","1H"].map(k=>`<button data-k="${k}" class="${k===curTf?"on":""}" ${c.tf[k]?"":"disabled style='opacity:.3'"}>${k}</button>`).join("")}</div>
+    <div class="tfs" id="chartMode" style="margin-top:0">
+      <button data-m="gs" class="${chartMode()==="gs"?"on":""}">📊 GO-SIGNAL</button>
+      <button data-m="tv" class="${chartMode()==="tv"?"on":""}">📈 TradingView</button>
+    </div>
     <div id="chart"></div>
+    <div id="tvBox" style="display:none;height:440px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
     <div class="legend"><span><i style="background:#22d3ee"></i>MA20</span><span><i style="background:#f472b6"></i>MA50</span>${d.vwap?`<span><i style="background:#fbbf24"></i>VWAP</span>`:""}<span><i style="background:#2dfc9b"></i>Target</span><span><i style="background:#ff4d6d"></i>Cut loss</span></div>
 
     <div class="glass card">
@@ -347,8 +352,26 @@ function renderDetail(){
     };
     $("#cap").oninput = calc; $("#risk").oninput = calc; calc();
   }
-  drawChart(d, lv);
+  $("#chartMode").onclick = e => { const m = e.target.closest("button")?.dataset.m; if (!m) return; localStorage.setItem("gs_chart", m); renderDetail(); };
+  if (chartMode() === "tv") { $("#chart").style.display = "none"; document.querySelector(".legend").style.display = "none"; $("#tfs").style.display = "none"; showTV(c.ticker); }
+  else drawChart(d, lv);
   detailBanner();
+}
+function chartMode(){
+  const m = localStorage.getItem("gs_chart");
+  if (m === "gs" || m === "tv") return m;
+  return marketOpen() ? "gs" : "tv";   // market tutup: TradingView (ada pre/after-hours & sejarah penuh)
+}
+function showTV(tk){
+  const box = $("#tvBox"); box.style.display = "";
+  box.innerHTML = `<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>`;
+  const sc = document.createElement("script");
+  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"; sc.async = true;
+  sc.textContent = JSON.stringify({autosize: true, symbol: tk, interval: "5", timezone: "Asia/Kuala_Lumpur", theme: "dark",
+    style: "1", locale: "en", backgroundColor: "rgba(8,10,22,1)", gridColor: "rgba(120,140,255,0.06)",
+    allow_symbol_change: false, hide_side_toolbar: true, withdateranges: true, studies: ["STD;VWAP", "STD;RSI"],
+    support_host: "https://www.tradingview.com"});
+  box.firstChild.appendChild(sc);
 }
 
 let liveChart = null;
