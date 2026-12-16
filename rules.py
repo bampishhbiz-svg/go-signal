@@ -31,8 +31,10 @@ def checklist(x):
     ]
 
 
-def evaluate(x, strict=True):
-    """Pulang (ok, conf, sekatan[list sebab BM], levels)."""
+def evaluate(x, strict=True, skip=None):
+    """Pulang (ok, conf, sekatan[list sebab BM], levels). skip = set kunci penapis yang dimatikan."""
+    skip = set(C.RULES_OFF if skip is None else skip)
+    on = lambda k: k not in skip
     checks = checklist(x)
     passed = sum(1 for _, v in checks if v)
     conf = passed / len(checks)
@@ -52,30 +54,30 @@ def evaluate(x, strict=True):
 
     # --- penapis ketat (versi baru) ---
     mood = x.get("mood") or 0
-    if mood < C.R_MOOD_BEAR and passed < 6:
+    if on("mood") and mood < C.R_MOOD_BEAR and passed < 6:
         why.append(f"Market lemah ({mood:+.1f}%), perlu 6/6 syarat")
-    if (x.get("chg_day") or 0) > C.R_MAX_DAY_GAIN:
+    if on("day_gain") and (x.get("chg_day") or 0) > C.R_MAX_DAY_GAIN:
         why.append(f"Dah naik {x['chg_day']:.0f}% hari ni (extended)")
-    if vw and (p / vw - 1) * 100 > C.R_MAX_VWAP_DIST:
+    if on("vwap_dist") and vw and (p / vw - 1) * 100 > C.R_MAX_VWAP_DIST:
         why.append(f"Terlalu jauh atas VWAP ({(p / vw - 1) * 100:.1f}%)")
-    if x.get("atr") and vw and (p - vw) > C.R_MAX_VWAP_ATR * x["atr"]:
+    if on("vwap_atr") and x.get("atr") and vw and (p - vw) > C.R_MAX_VWAP_ATR * x["atr"]:
         why.append("Harga regang dari VWAP (> 3x ATR)")
     hod = x.get("hod")
     if hod and hod > p:
         gap = (hod / p - 1) * 100
-        if gap < C.R_MIN_HOD_GAP:
+        if on("hod") and gap < C.R_MIN_HOD_GAP:
             why.append(f"Terlalu dekat high hari {hod:.3f} (resistance)")
-        elif hod < lv["target"] and (hod - p) / lv["risk"] < C.R_MIN_ROOM_R:
+        elif on("room") and hod < lv["target"] and (hod - p) / lv["risk"] < C.R_MIN_ROOM_R:
             why.append("Ruang ke high hari kecil, R:R tak berbaloi")
-    if (x.get("rsi") or 0) > C.R_MAX_RSI:
+    if on("rsi") and (x.get("rsi") or 0) > C.R_MAX_RSI:
         why.append(f"RSI {x['rsi']:.0f} terlalu tinggi")
-    if not x.get("up_15m"):
+    if on("t15") and not x.get("up_15m"):
         why.append("Trend 15m belum naik")
-    if not x.get("up_1h"):
+    if on("t1h") and not x.get("up_1h"):
         why.append("Trend 1 jam belum naik")
     m = x.get("mins_open")
-    if m is not None and (m < C.R_SKIP_OPEN_MIN or m > C.R_LAST_ENTRY_MIN):
+    if on("time") and m is not None and (m < C.R_SKIP_OPEN_MIN or m > C.R_LAST_ENTRY_MIN):
         why.append("Luar waktu entry (elak 15 min pertama & 30 min terakhir)")
-    if (x.get("rvol") or 0) < C.R_MIN_RVOL:
+    if on("rvol") and (x.get("rvol") or 0) < C.R_MIN_RVOL:
         why.append(f"Volume relatif rendah ({x.get('rvol') or 0:.1f}x)")
     return (not why), conf, why, lv

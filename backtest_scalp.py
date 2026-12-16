@@ -84,7 +84,8 @@ def prep(t, d5, d15, d60, dd, mood_s):
     return s
 
 
-def simulate(t, s, strict):
+def simulate(t, s, strict, skip=None, target_r=None):
+    tr_mult = C.TARGET_R if target_r is None else target_r
     trades, i, n = [], 0, len(s)
     idx = s.index
     days = idx.date
@@ -99,7 +100,7 @@ def simulate(t, s, strict):
              "rvol": r["rvol"], "chg_day": r["chg_day"], "hod": r["hod"], "signal": r["signal"],
              "up_15m": bool(r["up_15m"]), "up_1h": bool(r["up_1h"]), "mins_open": r["mins_open"],
              "mood": 0 if np.isnan(r["mood"]) else r["mood"]}
-        ok, conf, why, lv = evaluate(x, strict=strict)
+        ok, conf, why, lv = evaluate(x, strict=strict, skip=skip)
         if not ok or days[i + 1] != days[i]:
             i += 1
             continue
@@ -107,7 +108,7 @@ def simulate(t, s, strict):
         j = i + 1
         entry = s["Open"].iloc[j]
         risk = lv["risk"]
-        stop, target = entry - risk, entry + C.TARGET_R * risk
+        stop, target = entry - risk, entry + tr_mult * risk
         res, k = None, j
         while k < n and days[k] == days[i]:
             lo, hi = s["Low"].iloc[k], s["High"].iloc[k]
@@ -116,13 +117,13 @@ def simulate(t, s, strict):
                 res = ((fill - entry) / risk, "CL")
                 break
             if hi >= target:
-                res = (C.TARGET_R, "TP")
+                res = (tr_mult, "TP")
                 break
             k += 1
         if res is None:
             k = min(k, n) - 1
             res = ((s["Close"].iloc[k] - entry) / risk, "EOD")
-        base_why = evaluate(x, strict=True)[2] if not strict else []
+        base_why = evaluate(x, strict=True, skip=set())[2] if not strict else []
         trades.append({"ticker": t, "masa": str(idx[i]), "entry": round(entry, 4), "R": round(res[0], 3),
                        "keluar": res[1], "sekatan_baru": base_why})
         cool_until = k + COOLDOWN_BARS
@@ -169,16 +170,33 @@ def main():
             parts.append((x / pd.Series([pcm.get(i.date(), np.nan) for i in x.index], index=x.index) - 1) * 100)
     mood_s = pd.concat(parts, axis=1).mean(axis=1) if parts else pd.Series(dtype=float)
 
-    lama, baru = [], []
+    prepped = {}
     for t in tickers:
         if t not in d5 or t not in dd:
             continue
         try:
-            s = prep(t, d5[t], d15.get(t), d60.get(t), dd[t], mood_s)
-            lama += simulate(t, s, strict=False)
-            baru += simulate(t, s, strict=True)
+            prepped[t] = prep(t, d5[t], d15.get(t), d60.get(t), dd[t], mood_s)
         except Exception as e:
             print(f"[bt] {t}: {e}")
+
+    def run(strict, skip=None, target_r=None):
+        out = []
+        for t, s in prepped.items():
+            out += simulate(t, s, strict, skip=skip, target_r=target_r)
+        return out
+
+    lama = run(False, skip=set())
+    baru = run(True, skip=set())
+    base = stats(baru)
+    # ablation: matikan satu penapis setiap kali
+    ablasi = []
+    for k in C.RULE_KEYS:
+        st = stats(run(True, skip={k}))
+        ablasi.append({"tanpa": k, **st, "beza_R": round(st.get("purata_R", 0) - base.get("purata_R", 0), 3)})
+    drop = [a["tanpa"] for a in ablasi if a["beza_R"] > 0.01 and a.get("trade", 0) >= 30]
+    tuned = run(True, skip=set(drop))
+    varian = {f"TP {r}R": stats(run(True, skip=set(drop), target_r=r)) for r in (1.5, 2.0, 3.0)}
+    print("[bt] cadangan matikan:", drop)
 
     # kesan setiap penapis: trade LAMA yang akan disekat oleh penapis X, berapa purata R dia?
     impact = defaultdict(list)
@@ -196,11 +214,12 @@ def main():
                     for k, v in impact.items()], key=lambda r: r["purata_R_disekat"])
 
     res = {"dijana": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-           "saham": len(tickers), "lama": stats(lama), "baru": stats(baru), "kesan_penapis": kesan,
+           "saham": len(tickers), "lama": stats(lama), "baru_semua_penapis": base, "baru": stats(tuned),
+           "penapis_dimatikan": drop, "ablasi": ablasi, "varian_target": varian, "kesan_penapis": kesan,
            "contoh_baru": baru[-15:]}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
-    print(json.dumps({k: res[k] for k in ("lama", "baru", "kesan_penapis")}, indent=1, ensure_ascii=False))
+    print(json.dumps({k: res[k] for k in ("lama", "baru_semua_penapis", "baru", "penapis_dimatikan", "ablasi", "varian_target")}, indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":

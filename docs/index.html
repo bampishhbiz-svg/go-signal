@@ -163,6 +163,12 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
 </div>
 <div id="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 
+<h2>📒 Jurnal Signal <span class="tag">rekod automatik setiap alert</span></h2>
+<div class="glass card" id="journal"><div class="sub">Belum ada rekod.</div></div>
+
+<h2>🧪 Backtest 60 Hari <span class="tag">sistem lama vs baru</span></h2>
+<div class="glass card" id="bt"><div class="sub">Backtest belum dijana.</div></div>
+
 <p class="foot">Data Yahoo Finance (lewat ~15 min), refresh ~7 min masa market buka + harga LIVE.<br>
 Status syariah = saringan automatik anggaran; sahkan di Musaffa/Zoya.<br><b>Bukan nasihat kewangan.</b> Trade dengan risiko sendiri.</p>
 
@@ -382,10 +388,15 @@ function entryStatus(r, price){
   if (!lv.entry || sig === "SELL") return {k:"no", head:"⛔ JANGAN MASUK", why:"Signal 5m SELL: momentum ke bawah. Kalau dah pegang, fikir untuk ambil untung / keluar."};
   if (p <= lv.stop) return {k:"no", head:"⛔ JANGAN MASUK", why:`Harga ${fmt(p,pxd(p))} dah bawah paras cut loss ${fmt(lv.stop,pxd(p))}. Setup rosak.`};
   if (vw && p < vw) return {k:"no", head:"⛔ BAWAH VWAP", why:`Harga ${fmt(p,pxd(p))} bawah VWAP ${fmt(vw,pxd(p))}: penjual kawal. Tunggu harga naik balik atas VWAP.`};
+  if (r.entry_ok === false && (r.sekatan||[]).length) {
+    const hard = r.sekatan.some(w => /SELL|bawah VWAP|Market lemah|syarat lulus|belum naik/.test(w));
+    return {k: hard ? "no" : "wait", head: hard ? "⛔ BELUM LAYAK" : "🟡 TUNGGU",
+            why: "Penapis: " + r.sekatan.slice(0,3).join(" · ") + (r.sekatan.length > 3 ? ` (+${r.sekatan.length-3} lagi)` : "")};
+  }
   if (conf < 0.5) return {k:"no", head:"⛔ SETUP LEMAH", why:`Cuma ${Math.round(conf*100)}% syarat lulus. Jangan paksa, cari saham lain.`};
   const chase = (p / lv.entry - 1) * 100;
   if (chase > 0.6) return {k:"wait", head:"🟡 TUNGGU PULLBACK", why:`Harga dah lari ${fmt(chase,1)}% atas entry. Jangan kejar! Tunggu turun dekat ${fmt(lv.zon?.[0] ?? lv.entry,pxd(p))}-${fmt(lv.entry,pxd(p))}.`};
-  if (conf >= 0.83) return {k:"go", head:"🟢 ENTRY SEKARANG!", why:`Harga ${fmt(p,pxd(p))} dalam zon entry, atas VWAP, ${Math.round(conf*100)}% syarat lulus. Masuk dengan saiz kecil, pasang cut loss terus di ${fmt(lv.stop,pxd(p))}.`};
+  if (r.entry_ok === true || (r.entry_ok === undefined && conf >= 0.83)) return {k:"go", head:"🟢 ENTRY SEKARANG!", why:`Lulus SEMUA penapis ketat. Harga ${fmt(p,pxd(p))} dalam zon entry, atas VWAP. Masuk dengan saiz kecil, pasang cut loss terus di ${fmt(lv.stop,pxd(p))}.`};
   return {k:"wait", head:"🟡 HAMPIR SEDIA", why:`Harga dalam zon, tapi baru ${Math.round(conf*100)}% syarat lulus. Tunggu 1 candle 5m hijau tutup atas ${fmt(lv.entry,pxd(p))}.`};
 }
 const lp = r => live[r.ticker]?.p ?? r.harga;
@@ -509,11 +520,41 @@ function openSettings(){
 $("#setBtn").onclick = openSettings;
 liveConnect();
 
+
+/* ---------- Jurnal & Backtest ---------- */
+function statRow(label, v){ return `<div><div class="k">${label}</div><div class="v">${v}</div></div>`; }
+function renderJournal(){
+  const j = S && S.jurnal; const el = $("#journal"); if (!el || !j) return;
+  const top = j.selesai ? `<div class="plan" style="margin-bottom:10px">
+      ${statRow("Menang", `<span class="${j["menang%"]>=50?"up":"dn"}">${fmt(j["menang%"],0)}%</span>`)}
+      ${statRow("Purata R", `<span class="${j.purata_R>=0?"up":"dn"}">${j.purata_R>=0?"+":""}${fmt(j.purata_R)}</span>`)}
+      ${statRow("Trade", `${j.selesai}<span class="sub"> (+${j.buka} buka)</span>`)}</div>`
+    : `<div class="sub" style="margin-bottom:8px">${j.buka ? `${j.buka} signal masih berjalan.` : "Belum ada signal direkod. Setiap alert ENTRY SEKARANG akan masuk sini dan disemak sendiri kena TP atau CL."}</div>`;
+  const col = st => ({TP:"var(--buy)",CL:"var(--sell)",EOD:"var(--warn)",BUKA:"var(--cyan)"}[st]||"var(--mute)");
+  el.innerHTML = top + (j.terkini||[]).map(x => `<div class="row note" style="font-size:13px">
+      <span><b class="mono">${esc(x.ticker)}</b> <span class="sub">${new Date(x.masa).toLocaleString("ms-MY",{dateStyle:"short",timeStyle:"short"})}</span></span>
+      <span class="mono sub">${fmt(x.entry,pxd(x.entry))} → ${fmt(x.target,pxd(x.entry))}</span>
+      <b class="mono" style="color:${col(x.status)}">${x.status}${x.R!=null?` ${x.R>=0?"+":""}${fmt(x.R,1)}R`:""}</b></div>`).join("");
+}
+async function loadBacktest(){
+  try {
+    const b = await fetch(`data/backtest.json?t=${Date.now()}`).then(r => r.json());
+    const L = b.lama||{}, N = b.baru||{};
+    const line = (k, lab, f=(v)=>v) => `<div class="row note"><span class="sub">${lab}</span><span class="mono">${f(L[k])}</span><span class="mono" style="color:var(--cyan);font-weight:700">${f(N[k])}</span></div>`;
+    const pctf = v => v==null?"—":`${fmt(v,1)}%`, rf = v => v==null?"—":`${v>=0?"+":""}${fmt(v,2)}R`;
+    $("#bt").innerHTML = `<div class="row note"><span class="sub">Ukuran</span><span class="sub">LAMA</span><span class="sub" style="color:var(--cyan)">BARU</span></div>
+      ${line("trade","Bilangan trade")}${line("trade_sehari","Trade sehari")}${line("menang%","Kadar menang",pctf)}
+      ${line("purata_R","Purata untung / trade",rf)}${line("jumlah_R","Jumlah (R)",rf)}${line("profit_factor","Profit factor")}
+      ${line("max_rugi_berturut","Rugi berturut maks")}
+      <div class="sub" style="margin-top:8px">1R = jumlah risiko satu trade (jarak ke cut loss). Contoh: risiko $10 setiap trade, +0.30R = purata untung $3 setiap trade. ${b.saham} saham, dijana ${new Date(b.dijana).toLocaleDateString("ms-MY")}. Tak termasuk kos broker.</div>`;
+  } catch(e) {}
+}
+
 /* ---------- Muat data ---------- */
 async function load(){
   try{
     S = await fetch(`data/summary.json?t=${Date.now()}`).then(r=>r.json());
-    renderTop(); renderList(); renderEntryNow(); renderEstBadges(); liveSubscribe(); paintLive(true);
+    renderTop(); renderList(); renderJournal(); renderEntryNow(); renderEstBadges(); liveSubscribe(); paintLive(true);
   }catch(e){ $("#list").innerHTML = `<div class="glass empty">Data belum ada. Scan pertama sedang dijana…</div>`; }
 }
 $("#filters").onclick = e => { const b=e.target.closest("button"); if(!b) return;
@@ -544,7 +585,7 @@ async function pickKey(raw){
   }
   await load();
   if (h) openStock(h);
-})(); setInterval(load, 60000);
+})(); setInterval(load, 60000); loadBacktest();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>

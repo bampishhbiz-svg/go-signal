@@ -149,3 +149,7 @@ R_MAX_RSI = 72
 R_MIN_RVOL = 1.5
 R_SKIP_OPEN_MIN = 15     # elak 15 minit pertama
 R_LAST_ENTRY_MIN = 360   # tiada entry baru selepas 3:30 petang NY
+
+# Penapis yang dimatikan (ikut hasil backtest). Kunci: mood day_gain vwap_dist vwap_atr hod room rsi t15 t1h time rvol
+RULES_OFF = []
+RULE_KEYS = ["mood", "day_gain", "vwap_dist", "vwap_atr", "hod", "room", "rsi", "t15", "t1h", "time", "rvol"]
