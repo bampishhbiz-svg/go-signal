@@ -579,7 +579,8 @@ def main():
             "vwap": m.get("vwap_now"), "rsi": m.get("rsi"),
             "entry_ok": ok, "sekatan": sekatan, "gainer": gn,
         }
-        row["trend_skor"] = round(max(row["ubah%"], 0) * min(max(row["rvol"] or 0.5, 0.5), 6) + conf * 10, 2)
+        gchg = gn["naik%"] if gn else row["ubah%"]
+        row["trend_skor"] = round(max(gchg, 0) * min(max(row["rvol"] or 0.5, 0.5), 6) + conf * 10 + (25 if gn else 0), 2)
         rows.append(row)
 
         details[t] = {"ticker": t, "nama": row["nama"], "meta": meta[t], "stats": stats, "tf": tfs,
@@ -604,6 +605,14 @@ def main():
     journal = journal_update(load_journal(), raw_5m)
     JOURNAL.write_text(json.dumps(journal[-500:], ensure_ascii=False))
 
+    # Scalping: hanya kaunter yang 'in play' (laju / volume luar biasa). Yang bosan disorok.
+    def in_play(r):
+        e = r.get("ext") or {}
+        return bool(r.get("gainer")) or (r.get("rvol") or 0) >= C.INPLAY_MIN_RVOL \
+            or abs(r.get("ubah%") or 0) >= C.INPLAY_MIN_CHG or abs(e.get("ubah%") or 0) >= C.INPLAY_MIN_CHG
+    play = [r for r in rows if in_play(r)]
+    print(f"[inplay] {len(play)}/{len(rows)} kaunter laju")
+    rows = play or rows
     trending = sorted(rows, key=lambda r: r["trend_skor"], reverse=True)[:C.TRENDING_TOP]
     summary = {
         "dikemaskini": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -616,7 +625,7 @@ def main():
         "gainers": [r["ticker"] for r in sorted([r for r in rows if r.get("gainer")],
                                                 key=lambda r: r["gainer"]["naik%"], reverse=True)],
         "jurnal": journal_stats(journal),
-        "saham": sorted(rows, key=lambda r: r["keyakinan"] * 100 + r["ubah%"], reverse=True),
+        "saham": sorted(rows, key=lambda r: r["trend_skor"], reverse=True),
     }
     (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, separators=(",", ":")))
     if do_news:

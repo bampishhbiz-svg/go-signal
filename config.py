@@ -158,12 +158,12 @@ RULE_KEYS = ["mood", "day_gain", "vwap_dist", "vwap_atr", "hod", "room", "rsi", 
 NIGHT_MIN_VOL = 20000   # volume luar waktu minimum untuk masuk senarai
 
 # ---------- Top Gainers halal (kaunter laju hari ni) ----------
-GAINERS_TOP = 10              # berapa gainer halal dipaparkan
-GAINERS_CHECK_MAX = 40        # maks calon disemak syariah setiap pusingan
+GAINERS_TOP = 20              # berapa gainer halal dipaparkan
+GAINERS_CHECK_MAX = 60        # maks calon disemak syariah setiap pusingan
 GAINER_MIN_PRICE = 1.0
 GAINER_MAX_PRICE = 20.0
 GAINER_MIN_MCAP = 10_000_000  # small cap pun boleh (gainer biasanya kecil)
-GAINER_MIN_PCT = 5.0          # naik sekurang-kurangnya 5%
+GAINER_MIN_PCT = 3.0          # naik sekurang-kurangnya 3%
 GAINER_MIN_VOL = 500_000      # volume hari ni (market buka)
 GAINER_MIN_VOL_PRE = 30_000   # volume pre-market / after-hours
 GAINER_POOL = 2500            # saiz kolam luar waktu (screener sahaja, laju)
@@ -174,3 +174,7 @@ G_MAX_VWAP_ATR = 3.0          # > 3x ATR atas VWAP = terlalu regang
 G_PULLBACK_ATR = 1.5          # dalam 1.5x ATR dari VWAP = zon pullback
 G_MIN_RVOL = 2.0
 G_SKIP_OPEN_MIN = 5
+
+# Radar scalping: tunjuk kaunter 'in play' sahaja
+INPLAY_MIN_RVOL = 2.0   # volume >= 2x biasa
+INPLAY_MIN_CHG = 4.0    # atau bergerak >= 4% (hari ni / pre / after)
