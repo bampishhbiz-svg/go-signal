@@ -128,6 +128,11 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
 .ebox .lv .k{font-size:11px;color:var(--mute);letter-spacing:1px}
 .ebox .lv .v{font:800 18px "JetBrains Mono"}
 .ebox .tk{font-size:20px}
+.gcard{padding:12px 14px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;cursor:pointer;border-left:3px solid var(--warn)}
+.gcard.go{border-left-color:var(--buy);box-shadow:0 0 18px rgba(45,252,155,.25)} .gcard.no{border-left-color:var(--sell)} .gcard.off{border-left-color:var(--line)}
+.grank{font:800 18px Orbitron;color:var(--mute);width:22px;text-align:center}
+.gpct{font:800 19px "JetBrains Mono";color:var(--buy)}
+.gwhy{font-size:12.5px;line-height:1.4;margin-top:4px;color:var(--text)}
 .est{font:800 9px Orbitron;letter-spacing:.5px;padding:3px 6px;border-radius:6px;display:inline-block;margin-top:4px}
 .est.go{background:var(--buy);color:#04110a;animation:glow 1.6s infinite} .est.wait{background:rgba(251,191,36,.2);color:var(--warn)}
 .est.no{background:rgba(255,77,109,.14);color:var(--sell)} .est.off{background:rgba(255,255,255,.06);color:var(--mute)}
@@ -146,6 +151,9 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
   <div class="glass stat"><div class="k">Data kemaskini</div><div class="v" id="upd">—</div><div class="sub" id="crit"></div></div>
 </section>
 
+<h2>🚀 Top Gainers Halal <span class="tag" id="gainTag">kaunter paling laju</span></h2>
+<div id="gainers"><div class="skel"></div><div class="skel"></div></div>
+
 <section id="nightWrap" style="display:none"><h2>🌙 Night Market <span class="tag" id="nightTag"></span></h2>
 <div id="night"></div></section>
 
@@ -159,6 +167,7 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
 <div class="filters" id="filters">
   <button class="on" data-f="all">Semua</button>
   <button data-f="go">🟢 Entry Sekarang</button>
+  <button data-f="gain">🚀 Gainers</button>
   <button data-f="pull">🟡 Tunggu Pullback</button>
   <button data-f="strong">⚡ Setup Kuat</button>
   <button data-f="buy">BUY 5m</button>
@@ -248,6 +257,7 @@ function renderList(){
   let rows = S.saham.slice();
   if (filt==="go") rows = rows.filter(s=>entryStatus(s, lp(s)).k==="go");
   if (filt==="pull") rows = rows.filter(s=>{ const st=entryStatus(s, lp(s)); return st.k==="wait"; });
+  if (filt==="gain") rows = rows.filter(s=>s.gainer).sort((a,b)=>b.gainer["naik%"]-a.gainer["naik%"]);
   if (filt==="strong") rows = rows.filter(s=>s.keyakinan>=.83);
   if (filt==="buy") rows = rows.filter(s=>s.signal["5m"]==="BUY");
   if (filt==="gap") rows = rows.filter(s=>(s["gap%"]||0)>=2).sort((a,b)=>b["gap%"]-a["gap%"]);
@@ -449,10 +459,12 @@ function detailBanner(){
   const el = $("#entryBig"); if (!el || !cur || !S) return;
   const r = S.saham.find(x => x.ticker === cur.ticker); if (!r) { el.innerHTML = ""; return; }
   const st = entryStatus(r, lp(r));
-  el.innerHTML = `<div class="ebox ${st.k}"><div class="head">${st.head}</div><div class="why">${st.why}</div></div>`;
+  const g = r.gainer;
+  el.innerHTML = (g ? `<div class="ebox ${g.kod}"><div class="sub" style="letter-spacing:1px">🚀 TOP GAINER ${pct(g["naik%"])} · strategi momentum</div><div class="head">${g.head}</div><div class="why">${esc(g.why)}</div>${gLv(g)}</div>` : "")
+    + `<div class="ebox ${st.k}">${g ? `<div class="sub" style="letter-spacing:1px">📏 PENAPIS KETAT (scalp biasa)</div>` : ""}<div class="head">${st.head}</div><div class="why">${st.why}</div></div>`;
   const pl = $("#planLbl"); if (pl) { pl.textContent = {go:"ENTRY SEKARANG",wait:"TUNGGU",no:"ELAK",off:"MARKET TUTUP"}[st.k]; pl.style.color = {go:"var(--buy)",wait:"var(--warn)",no:"var(--sell)",off:"var(--mute)"}[st.k]; }
 }
-setInterval(() => { renderNight(); renderEntryNow(); detailBanner(); if (filt==="go"||filt==="pull") renderList(); renderEstBadges(); }, 3000);
+setInterval(() => { renderNight(); renderGainers(); renderEntryNow(); detailBanner(); if (filt==="go"||filt==="pull") renderList(); renderEstBadges(); }, 3000);
 function renderEstBadges(){
   if (!S) return;
   document.querySelectorAll("[data-est]").forEach(el => {
@@ -487,7 +499,7 @@ function liveConnect(){
 }
 function liveSubscribe(){
   if (!ws || ws.readyState !== 1 || !S) return;
-  const want = new Set(S.saham.slice(0, 48).map(s => s.ticker));
+  const want = new Set([...(S.gainers||[]), ...S.saham.map(s => s.ticker)].slice(0, 48));
   if (cur) want.add(cur.ticker);
   for (const t of want) if (!wsSubs.has(t)) { ws.send(JSON.stringify({type:"subscribe", symbol:t})); wsSubs.add(t); }
 }
@@ -579,6 +591,33 @@ async function loadBacktest(){
 }
 
 
+/* ---------- Top Gainers ---------- */
+function gLv(g){ const lv = g.tahap||{}; if (g.kod!=="go" || !lv.entry) return ""; const d = pxd(lv.entry);
+  return `<div class="lv"><div><div class="k">ENTRY</div><div class="v">${fmt(lv.entry,d)}</div></div><div><div class="k">CUT LOSS</div><div class="v dn">${fmt(lv.stop,d)}</div></div><div><div class="k">TARGET</div><div class="v up">${fmt(lv.target,d)}</div></div></div>`; }
+function renderGainers(){
+  if (!S) return;
+  const el = $("#gainers"); if (!el) return;
+  const by = Object.fromEntries(S.saham.map(x => [x.ticker, x]));
+  const rows = (S.gainers||[]).map(t => by[t]).filter(r => r && r.gainer);
+  const ses = session()[0];
+  $("#gainTag").textContent = ses === "PRE-MARKET" ? "pre-market · naik vs tutup semalam" : ses === "BUKA" ? "hari ini · live" : ses === "AFTER-HOURS" ? "after-hours" : "sesi terakhir";
+  if (!rows.length) { el.innerHTML = `<div class="glass card sub">Belum ada gainer halal yang naik ≥5% dengan volume cukup. Scan setiap ~7 minit.</div>`; return; }
+  el.innerHTML = rows.map((r, i) => {
+    const g = r.gainer, p = live[r.ticker]?.p ?? g.harga, d = pxd(p);
+    const chg = g.asas ? (p / g.asas - 1) * 100 : g["naik%"];
+    const vol = g.vol == null ? "—" : g.vol >= 1e6 ? (g.vol/1e6).toFixed(1)+"M" : (g.vol/1000).toFixed(0)+"K";
+    const lbl = {go:"BOLEH MASUK", wait:"TUNGGU", no:"JANGAN KEJAR", off:"WATCHLIST"}[g.kod] || "TUNGGU";
+    return `<div class="glass gcard ${g.kod}" data-t="${esc(r.ticker)}">
+      <div class="grank">${i+1}</div>
+      <div><span class="tk" style="font-size:15px">${esc(r.ticker)}</span> <span class="halal">HALAL*</span>
+        <div class="sub">${esc(r.nama).slice(0,26)} · Vol ${vol}${r.rvol ? ` · RVOL ${fmt(r.rvol,1)}x` : ""}</div>
+        <span class="est ${g.kod}">${lbl}</span>
+        <div class="gwhy">${esc(g.why)}</div></div>
+      <div style="text-align:right"><div class="gpct" style="color:${chg>=0?"var(--buy)":"var(--sell)"}">${chg>=0?"+":""}${fmt(chg,1)}%</div>
+        <div class="mono" style="font-weight:700" data-lp="${esc(r.ticker)}">$${fmt(p,d)}</div></div>
+    </div>`; }).join("") + `<div class="sub" style="margin:2px 2px 10px">⚠️ Gainer laju = risiko tinggi, boleh jatuh 20-30% sekelip mata. Saiz kecil, cut loss wajib. Penilaian ni strategi momentum (belum backtest). Halal = saringan asas, sahkan di Musaffa.</div>`;
+}
+
 /* ---------- Night market ---------- */
 function renderNight(){
   if (!S) return;
@@ -608,7 +647,7 @@ function renderNight(){
 async function load(){
   try{
     S = await fetch(`data/summary.json?t=${Date.now()}`).then(r=>r.json());
-    renderTop(); renderNight(); renderList(); renderJournal(); renderEntryNow(); renderEstBadges(); liveSubscribe(); paintLive(true);
+    renderTop(); renderGainers(); renderNight(); renderList(); renderJournal(); renderEntryNow(); renderEstBadges(); liveSubscribe(); paintLive(true);
   }catch(e){ $("#list").innerHTML = `<div class="glass empty">Data belum ada. Scan pertama sedang dijana…</div>`; }
 }
 $("#filters").onclick = e => { const b=e.target.closest("button"); if(!b) return;

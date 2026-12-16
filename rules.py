@@ -81,3 +81,34 @@ def evaluate(x, strict=True, skip=None):
     if on("rvol") and (x.get("rvol") or 0) < C.R_MIN_RVOL:
         why.append(f"Volume relatif rendah ({x.get('rvol') or 0:.1f}x)")
     return (not why), conf, why, lv
+
+
+def gainer_verdict(x, sesi, pm_hi=None):
+    """Penilaian kaunter Top Gainer (momentum). Pulang (kod, tajuk, sebab).
+    kod: go | wait | no | off.  Belum di-backtest: panduan sahaja."""
+    p, vw, atr = x.get("price"), x.get("vwap"), x.get("atr") or 0
+    rsi = x.get("rsi") or 0
+    f = lambda v: (f"{v:.3f}" if v < 10 else f"{v:.2f}") if v else "-"
+    if sesi == "PRE":
+        plan = f"pecah high pre-market {f(pm_hi)}" if pm_hi else "pecah high 5 minit pertama"
+        return ("wait", "⏳ TUNGGU MARKET BUKA",
+                f"Pre-market volume nipis, jangan kejar. Plan: lepas 10:35 mlm, masuk bila harga {plan} "
+                f"dengan volume & kekal atas VWAP. Kalau buka terus jatuh bawah VWAP, lupakan.")
+    if sesi != "BUKA":
+        return ("off", "⏸️ MARKET TUTUP", "Masuk watchlist untuk sesi seterusnya. Gainer semalam selalu bergerak lagi, tapi tunggu setup.")
+    if not p or not vw:
+        return ("wait", "🟡 TUNGGU DATA", "Data VWAP belum cukup.")
+    if p <= vw:
+        return ("no", "🔴 JANGAN MASUK", f"Harga dah jatuh bawah VWAP {f(vw)}: momentum hilang, ramai jual untung.")
+    if rsi > C.G_MAX_RSI or (atr and p - vw > C.G_MAX_VWAP_ATR * atr):
+        return ("no", "🔴 JANGAN KEJAR", f"Terlalu regang (RSI {rsi:.0f}, jauh atas VWAP). Tunggu pullback ke sekitar {f(vw)}.")
+    m = x.get("mins_open")
+    if m is not None and m < C.G_SKIP_OPEN_MIN:
+        return ("wait", "🟡 TUNGGU 5 MINIT", "Biar candle pertama siap dulu, elak whipsaw masa buka.")
+    near = atr and (p - vw) <= C.G_PULLBACK_ATR * atr
+    mom = (x.get("macd_hist") or 0) > 0 and (x.get("ma_fast") or 0) > (x.get("ma_slow") or 0)
+    if near and mom and (x.get("rvol") or 0) >= C.G_MIN_RVOL:
+        return ("go", "🟢 BOLEH MASUK", f"Atas VWAP & dekat zon pullback, MACD positif, volume kuat. CL bawah VWAP {f(vw)}.")
+    if not mom:
+        return ("wait", "🟡 TUNGGU", f"Momentum 5m lemah. Tunggu candle hijau pantul dari VWAP {f(vw)}/MA20.")
+    return ("wait", "🟡 TUNGGU PULLBACK", f"Momentum ok tapi harga agak jauh dari VWAP. Tunggu turun dekat {f(vw)} baru masuk.")

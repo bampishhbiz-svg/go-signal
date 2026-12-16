@@ -18,6 +18,7 @@ import config as C
 from indicators import add_indicators
 from signals import levels, score
 from universe import get_universe
+from gainers import get_gainers
 import rules
 
 OUT = Path(__file__).parent / "docs" / "data"
@@ -347,6 +348,20 @@ def rule_ctx(tfs, stats, mood):
     }
 
 
+def gainer_levels(x):
+    """Gainer: cut loss bawah VWAP (atau 1.5 ATR, mana lebih dekat tapi min 0.6%), TP 2R."""
+    p, vw, atr = x.get("price"), x.get("vwap"), x.get("atr") or 0
+    if not p:
+        return {}
+    stop = p - max(C.STOP_ATR * atr, p * C.MIN_STOP_PCT)
+    if vw and vw < p:
+        stop = max(stop, vw - 0.25 * atr)
+    stop = min(stop, p * (1 - C.MIN_STOP_PCT))
+    risk = p - stop
+    nd = 3 if p < 10 else 2
+    return {"entry": round(p, nd), "stop": round(stop, nd), "target": round(p + C.TARGET_R * risk, nd)}
+
+
 def entry_now(r):
     """Peraturan ketat (rules.py) + harga masih dalam zon entry."""
     lv = r.get("tahap") or {}
@@ -420,6 +435,23 @@ def journal_stats(j):
     return out
 
 
+def send_gainer_alert(rows, state, now):
+    from notify import send_telegram
+    url = os.environ.get("DASHBOARD_URL", "")
+    lines = ["🚀 <b>TOP GAINER HALAL · BOLEH MASUK ❗️</b>"]
+    for r in rows:
+        g, lv = r["gainer"], r["gainer"]["tahap"]
+        link = f'<a href="{url}#{r["ticker"]}">{r["ticker"]}</a>' if url else r["ticker"]
+        lines.append(f"\n<b>{link}</b> ${r['harga']} ({g['naik%']:+.1f}% hari ni, RVOL {r['rvol']}x)\n"
+                     f"{g['why']}\n🎯 Entry ~{lv.get('entry')}  🛑 CL {lv.get('stop')}  💰 TP {lv.get('target')}")
+    lines.append("\n<i>Gainer laju = risiko tinggi. Saiz kecil, cut loss wajib. Strategi momentum belum di-backtest. Semak halal di Musaffa.</i>")
+    if send_telegram("\n".join(lines)):
+        for r in rows:
+            state[r["ticker"]] = now
+        (OUT / "alert_state.json").write_text(json.dumps(state))
+        print(f"[alert] gainer: {[r['ticker'] for r in rows]}")
+
+
 def send_alerts(rows):
     """Hantar 'ENTRY SEKARANG' ke Telegram. Saham sama tak diulang dalam 60 minit."""
     from notify import send_telegram
@@ -431,6 +463,14 @@ def send_alerts(rows):
     now = time.time()
     state = {k: v for k, v in state.items() if isinstance(v, (int, float)) and now - v < 60 * 60}
     fresh = [r for r in rows if entry_now(r) and r["ticker"] not in state]
+    gfresh = [r for r in rows if (r.get("gainer") or {}).get("kod") == "go"
+              and r["ticker"] not in state and r not in fresh][:3]
+    if gfresh:
+        j = load_journal()
+        for r in gfresh:
+            journal_add(j, {**r, "tahap": r["gainer"]["tahap"]})
+        JOURNAL.write_text(json.dumps(j[-500:], ensure_ascii=False))
+        send_gainer_alert(gfresh, state, now)
     if fresh:
         j = load_journal()
         for r in sorted(fresh, key=lambda r: r["keyakinan"], reverse=True)[:C.INTRADAY_ALERT_MAX]:
@@ -460,7 +500,14 @@ def send_alerts(rows):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     uni = get_universe()
-    meta = {u["ticker"]: u for u in uni}
+    meta = {u["ticker"]: dict(u) for u in uni}
+    sesi = us_session()
+    gl = get_gainers(sesi, download)
+    for g in gl:
+        if g["ticker"] in meta:
+            meta[g["ticker"]]["gainer"] = g["gainer"]
+        else:
+            meta[g["ticker"]] = g
     tickers = list(meta)
     print(f"[universe] {len(tickers)} saham: {' '.join(tickers)}")
 
@@ -504,11 +551,21 @@ def main():
         ext = ext_stats(raw_5m.get(t), raw_daily.get(t))
         checks, conf = setup_checklist(tfs, stats)
         notes = make_notes(t, tfs, stats, conf, mood)
-        ok, _, sekatan, _ = rules.evaluate(rule_ctx(tfs, stats, mood), strict=True)
+        ctx = rule_ctx(tfs, stats, mood)
+        ok, _, sekatan, _ = rules.evaluate(ctx, strict=True)
+        gn = None
+        if meta[t].get("gainer"):
+            g = meta[t]["gainer"]
+            pm_hi = ext["hi"] if ext and ext.get("sesi") == "PRE" else None
+            kod, head, why = rules.gainer_verdict(ctx, sesi, pm_hi)
+            gn = {**g, "kod": kod, "head": head, "why": why, "tahap": gainer_levels(ctx)}
         if sekatan:
             notes.insert(0, "🚧 Belum boleh entry: " + "; ".join(sekatan) + ".")
         else:
             notes.insert(0, "✅ Lulus SEMUA penapis ketat. Boleh entry kalau harga masih dalam zon.")
+        if gn:
+            notes.insert(0, f"🚀 TOP GAINER {gn['naik%']:+.1f}%: {gn['head']}. {gn['why']} "
+                            "(Penilaian gainer = strategi momentum, belum diuji backtest.)")
         m = tfs.get(C.SETUP_TF) or tfs["1H"]
         row = {
             "ticker": t, "nama": meta[t].get("nama", t), "sektor": meta[t].get("sektor", ""),
@@ -520,7 +577,7 @@ def main():
             "spark": [c[4] for c in tfs["1H"]["candles"][-30:]],
             "syariah": meta[t].get("syariah", ""),
             "vwap": m.get("vwap_now"), "rsi": m.get("rsi"),
-            "entry_ok": ok, "sekatan": sekatan,
+            "entry_ok": ok, "sekatan": sekatan, "gainer": gn,
         }
         row["trend_skor"] = round(max(row["ubah%"], 0) * min(max(row["rvol"] or 0.5, 0.5), 6) + conf * 10, 2)
         rows.append(row)
@@ -556,6 +613,8 @@ def main():
                         key=lambda r: abs(r["ext"]["ubah%"]) * (1 + min(r["ext"]["vol"] / 1e6, 5)), reverse=True)[:10]],
         "tetapan": {"harga": [C.MIN_PRICE, C.MAX_PRICE], "min_vol": C.MIN_AVG_VOLUME, "setup_tf": C.SETUP_TF},
         "trending": [r["ticker"] for r in trending],
+        "gainers": [r["ticker"] for r in sorted([r for r in rows if r.get("gainer")],
+                                                key=lambda r: r["gainer"]["naik%"], reverse=True)],
         "jurnal": journal_stats(journal),
         "saham": sorted(rows, key=lambda r: r["keyakinan"] * 100 + r["ubah%"], reverse=True),
     }

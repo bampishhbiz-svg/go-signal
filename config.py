@@ -156,3 +156,21 @@ RULE_KEYS = ["mood", "day_gain", "vwap_dist", "vwap_atr", "hod", "room", "rsi", 
 
 # Night market (pre-market / after-hours)
 NIGHT_MIN_VOL = 20000   # volume luar waktu minimum untuk masuk senarai
+
+# ---------- Top Gainers halal (kaunter laju hari ni) ----------
+GAINERS_TOP = 10              # berapa gainer halal dipaparkan
+GAINERS_CHECK_MAX = 40        # maks calon disemak syariah setiap pusingan
+GAINER_MIN_PRICE = 1.0
+GAINER_MAX_PRICE = 20.0
+GAINER_MIN_MCAP = 10_000_000  # small cap pun boleh (gainer biasanya kecil)
+GAINER_MIN_PCT = 5.0          # naik sekurang-kurangnya 5%
+GAINER_MIN_VOL = 500_000      # volume hari ni (market buka)
+GAINER_MIN_VOL_PRE = 30_000   # volume pre-market / after-hours
+GAINER_POOL = 1000            # saiz kolam luar waktu
+GAINER_POOL_MIN_AVGVOL = 100_000
+# Penilaian gainer (rules.gainer_verdict) - BELUM backtest, guna sebagai panduan
+G_MAX_RSI = 85
+G_MAX_VWAP_ATR = 3.0          # > 3x ATR atas VWAP = terlalu regang
+G_PULLBACK_ATR = 1.5          # dalam 1.5x ATR dari VWAP = zon pullback
+G_MIN_RVOL = 2.0
+G_SKIP_OPEN_MIN = 5
