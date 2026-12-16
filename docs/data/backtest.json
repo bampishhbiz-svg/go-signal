@@ -1,0 +1,214 @@
+{
+ "dijana": "2026-12-16T00:56+00:00",
+ "saham": 30,
+ "lama": {
+  "trade": 1116,
+  "hari": 46,
+  "trade_sehari": 24.3,
+  "menang%": 39.5,
+  "purata_R": 0.043,
+  "jumlah_R": 48.5,
+  "TP%": 23.4,
+  "CL%": 51.2,
+  "EOD%": 25.4,
+  "profit_factor": 1.08,
+  "max_rugi_berturut": 12
+ },
+ "baru": {
+  "trade": 76,
+  "hari": 33,
+  "trade_sehari": 2.3,
+  "menang%": 40.8,
+  "purata_R": 0.134,
+  "jumlah_R": 10.2,
+  "TP%": 30.3,
+  "CL%": 55.3,
+  "EOD%": 14.5,
+  "profit_factor": 1.24,
+  "max_rugi_berturut": 6
+ },
+ "kesan_penapis": [
+  {
+   "penapis": "Trend 1 jam belum naik",
+   "trade_disekat": 115,
+   "purata_R_disekat": -0.143,
+   "menang%_disekat": 31.3
+  },
+  {
+   "penapis": "Trend 15m belum naik",
+   "trade_disekat": 295,
+   "purata_R_disekat": 0.005,
+   "menang%_disekat": 37.6
+  },
+  {
+   "penapis": "Ruang ke high hari kecil, R:R tak berbaloi",
+   "trade_disekat": 207,
+   "purata_R_disekat": 0.03,
+   "menang%_disekat": 37.7
+  },
+  {
+   "penapis": "Dekat high hari",
+   "trade_disekat": 620,
+   "purata_R_disekat": 0.038,
+   "menang%_disekat": 39.0
+  },
+  {
+   "penapis": "Terlalu jauh atas VWAP",
+   "trade_disekat": 84,
+   "purata_R_disekat": 0.064,
+   "menang%_disekat": 36.9
+  },
+  {
+   "penapis": "Volume relatif rendah",
+   "trade_disekat": 718,
+   "purata_R_disekat": 0.086,
+   "menang%_disekat": 42.3
+  },
+  {
+   "penapis": "Harga regang dari VWAP",
+   "trade_disekat": 199,
+   "purata_R_disekat": 0.119,
+   "menang%_disekat": 42.2
+  },
+  {
+   "penapis": "RSI terlalu tinggi",
+   "trade_disekat": 83,
+   "purata_R_disekat": 0.2,
+   "menang%_disekat": 43.4
+  },
+  {
+   "penapis": "Luar waktu entry",
+   "trade_disekat": 125,
+   "purata_R_disekat": 0.212,
+   "menang%_disekat": 48.0
+  },
+  {
+   "penapis": "Market lemah",
+   "trade_disekat": 105,
+   "purata_R_disekat": 0.509,
+   "menang%_disekat": 55.2
+  }
+ ],
+ "contoh_baru": [
+  {
+   "ticker": "INFY",
+   "masa": "2026-10-22 09:55:00-04:00",
+   "entry": 12.815,
+   "R": 2.0,
+   "keluar": "TP",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "INFY",
+   "masa": "2026-12-08 10:50:00-05:00",
+   "entry": 13.635,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "TTD",
+   "masa": "2026-11-09 13:40:00-05:00",
+   "entry": 14.985,
+   "R": 2.0,
+   "keluar": "TP",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "TTD",
+   "masa": "2026-11-10 11:40:00-05:00",
+   "entry": 15.125,
+   "R": 2.0,
+   "keluar": "TP",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "PL",
+   "masa": "2026-12-09 11:00:00-05:00",
+   "entry": 11.56,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "PL",
+   "masa": "2026-12-10 11:25:00-05:00",
+   "entry": 12.62,
+   "R": -1.045,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "CCC",
+   "masa": "2026-10-12 13:20:00-04:00",
+   "entry": 7.685,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "CCC",
+   "masa": "2026-11-23 15:05:00-05:00",
+   "entry": 7.7,
+   "R": 0.108,
+   "keluar": "EOD",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "NUAI",
+   "masa": "2026-11-11 11:35:00-05:00",
+   "entry": 2.4,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "NUAI",
+   "masa": "2026-11-16 11:25:00-05:00",
+   "entry": 3.225,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "NUAI",
+   "masa": "2026-11-18 10:55:00-05:00",
+   "entry": 3.4,
+   "R": 2.0,
+   "keluar": "TP",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "NUAI",
+   "masa": "2026-11-19 14:25:00-05:00",
+   "entry": 4.2,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "NUAI",
+   "masa": "2026-11-23 12:40:00-05:00",
+   "entry": 4.4795,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "NUAI",
+   "masa": "2026-12-01 09:50:00-05:00",
+   "entry": 5.115,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  },
+  {
+   "ticker": "NUAI",
+   "masa": "2026-12-07 09:45:00-05:00",
+   "entry": 5.55,
+   "R": -1.0,
+   "keluar": "CL",
+   "sekatan_baru": []
+  }
+ ]
+}
