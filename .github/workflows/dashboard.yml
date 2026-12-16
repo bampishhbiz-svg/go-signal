@@ -1,13 +1,16 @@
 name: Dashboard live
 
-# Satu job berjalan sepanjang sesi market dan kemaskini data lebih kurang setiap 7 minit
+# Satu job berjalan sepanjang sesi (pre-market 4am -> after-hours 8pm NY) dan kemaskini data lebih kurang setiap 7 minit
 # (GitHub Pages hadkan ~10 deploy sejam). Jadual cron di bawah cuma untuk MULAKAN loop;
 # kalau loop dah jalan, run baru akan beratur dan keluar sendiri bila market tutup.
 on:
   schedule:
-    - cron: "20 13 * * 1-5"   # 9:20 pagi NY (musim panas AS)
-    - cron: "20 14 * * 1-5"   # 9:20 pagi NY (musim sejuk AS)
-    - cron: "*/30 14-20 * * 1-5"  # sandaran kalau jadual atas lambat
+    - cron: "5 8 * * 1-5"     # 4:05 pagi NY pre-market (musim panas AS)
+    - cron: "5 9 * * 1-5"     # 4:05 pagi NY pre-market (musim sejuk AS)
+    - cron: "20 13 * * 1-5"   # sebelum market buka
+    - cron: "20 14 * * 1-5"
+    - cron: "*/30 9-23 * * 1-5"   # sandaran / sambung loop (had 6 jam setiap job)
+    - cron: "*/30 0 * * 2-6"      # after-hours sampai 8 malam NY
   workflow_dispatch: {}
 
 permissions:
@@ -48,7 +51,7 @@ jobs:
               git push -q || echo "push gagal"
             fi
             hm=$(TZ=America/New_York date +%H%M); dow=$(TZ=America/New_York date +%u)
-            if [ "$dow" -gt 5 ] || [ "$hm" -lt 925 ] || [ "$hm" -gt 1605 ]; then echo "Market tutup, berhenti."; break; fi
+            if [ "$dow" -gt 5 ] || [ "$hm" -lt 400 ] || [ "$hm" -gt 2005 ]; then echo "Luar sesi (4am-8pm NY), berhenti."; break; fi
             if [ $SECONDS -gt $end ]; then echo "Had masa, berhenti."; break; fi
             wait=$((CYCLE_SECONDS - (SECONDS - start)))
             [ $wait -gt 0 ] && sleep $wait

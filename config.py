@@ -153,3 +153,6 @@ R_LAST_ENTRY_MIN = 360   # tiada entry baru selepas 3:30 petang NY
 # Penapis yang dimatikan (ikut hasil backtest). Kunci: mood day_gain vwap_dist vwap_atr hod room rsi t15 t1h time rvol
 RULES_OFF = ["mood", "hod"]   # backtest 16 Dis 2026: kedua-dua ni tak bantu
 RULE_KEYS = ["mood", "day_gain", "vwap_dist", "vwap_atr", "hod", "room", "rsi", "t15", "t1h", "time", "rvol"]
+
+# Night market (pre-market / after-hours)
+NIGHT_MIN_VOL = 20000   # volume luar waktu minimum untuk masuk senarai

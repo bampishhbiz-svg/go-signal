@@ -111,6 +111,8 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
 @keyframes sk{to{background-position:-200% 0}}
 
 .entryzone{margin:6px 0 4px}
+.ncard{padding:12px 14px;margin-bottom:8px;display:grid;grid-template-columns:1fr auto;gap:6px;cursor:pointer;border-left:3px solid #6366f1}
+.ntag{font:800 9px Orbitron;letter-spacing:1px;padding:2px 6px;border-radius:6px;background:rgba(99,102,241,.2);color:#a5b4fc}
 .ebox{padding:16px;margin-bottom:10px;border-radius:20px;position:relative;overflow:hidden}
 .ebox.go{background:linear-gradient(135deg,rgba(45,252,155,.22),rgba(34,211,238,.12));border:2px solid var(--buy);box-shadow:0 0 28px rgba(45,252,155,.35);animation:glow 1.6s ease-in-out infinite}
 .ebox.wait{background:linear-gradient(135deg,rgba(251,191,36,.16),rgba(139,92,246,.08));border:2px solid rgba(251,191,36,.7)}
@@ -143,6 +145,9 @@ h2 .tag{font:600 10px Inter;letter-spacing:0;text-transform:none;color:var(--mut
   <div class="glass stat"><div class="k">Waktu NY / MY</div><div class="v" id="clock">—</div></div>
   <div class="glass stat"><div class="k">Data kemaskini</div><div class="v" id="upd">—</div><div class="sub" id="crit"></div></div>
 </section>
+
+<section id="nightWrap" style="display:none"><h2>🌙 Night Market <span class="tag" id="nightTag"></span></h2>
+<div id="night"></div></section>
 
 <h2>⚡ Peluang Entry Sekarang <span class="tag">kemaskini setiap saat</span></h2>
 <div id="entryNow" class="entryzone"></div>
@@ -195,8 +200,8 @@ function session(){
   if (!wk) return ["TUTUP","#8a90b4","Hujung minggu"];
   if (t>=570 && t<960) return ["BUKA","#2dfc9b",`Tutup dalam ${Math.floor((960-t)/60)}j ${(960-t)%60}m`];
   if (t>=240 && t<570) return ["PRE-MARKET","#fbbf24",`Buka dalam ${Math.floor((570-t)/60)}j ${(570-t)%60}m`];
-  if (t>=960 && t<1200) return ["AFTER-HOURS","#8b5cf6","Market dah tutup"];
-  return ["TUTUP","#8a90b4", t<240 ? `Buka dalam ${Math.floor((570-t)/60)}j ${(570-t)%60}m` : "Buka esok 9:30 NY"];
+  if (t>=960 && t<1200) return ["AFTER-HOURS","#8b5cf6",`Tamat dalam ${Math.floor((1200-t)/60)}j ${(1200-t)%60}m`];
+  return ["OVERNIGHT","#6366f1", t<240 ? `Pre-market dalam ${Math.floor((240-t)/60)}j ${(240-t)%60}m` : "Sesi overnight (Blue Ocean)"];
 }
 function tick(){
   const [lbl,col,sub] = session();
@@ -289,7 +294,7 @@ function renderDetail(){
     <div class="mood">
       <span class="chip">Gap ${pct(st["gap%"])}</span><span class="chip">RVOL ${fmt(st.rvol,1)}x</span>
       <span class="chip">H ${fmt(st.hi,dp)}</span><span class="chip">L ${fmt(st.lo,dp)}</span>
-      <span class="chip">RSI ${fmt(d.rsi,0)}</span>${d.vwap_now?`<span class="chip">VWAP ${fmt(d.vwap_now,dp)}</span>`:""}
+      <span class="chip">RSI ${fmt(d.rsi,0)}</span>${(()=>{ const r=S&&S.saham.find(x=>x.ticker===c.ticker); return r&&r.ext?`<span class="chip" style="border-color:#6366f1">🌙 ${r.ext.sesi} $${fmt(r.ext.harga,dp)} ${pct(r.ext["ubah%"])}</span>`:""; })()}${d.vwap_now?`<span class="chip">VWAP ${fmt(d.vwap_now,dp)}</span>`:""}
     </div>
     <div id="entryBig" style="margin-top:10px"></div>
     <div id="livePnl" class="sub mono" style="margin-top:6px"></div>
@@ -384,7 +389,7 @@ function marketOpen(){ return session()[0] === "BUKA"; }
 function entryStatus(r, price){
   const lv = r.tahap || {}, conf = r.keyakinan || 0, p = price ?? r.harga, vw = r.vwap;
   const sig = (r.signal && (r.signal["5m"] || r.signal)) || "HOLD";
-  if (!marketOpen()) return {k:"off", head:"⏸️ MARKET TUTUP", why:"Tunggu market buka (10:30 malam waktu Malaysia). Guna masa ni untuk buat watchlist."};
+  if (!marketOpen()) return {k:"off", head:"⏸️ " + session()[0], why:"Signal ENTRY hanya masa market buka (10:30 malam - 5 pagi MY). Tengok bahagian 🌙 Night Market untuk pergerakan luar waktu."};
   if (!lv.entry || sig === "SELL") return {k:"no", head:"⛔ JANGAN MASUK", why:"Signal 5m SELL: momentum ke bawah. Kalau dah pegang, fikir untuk ambil untung / keluar."};
   if (p <= lv.stop) return {k:"no", head:"⛔ JANGAN MASUK", why:`Harga ${fmt(p,pxd(p))} dah bawah paras cut loss ${fmt(lv.stop,pxd(p))}. Setup rosak.`};
   if (vw && p < vw) return {k:"no", head:"⛔ BAWAH VWAP", why:`Harga ${fmt(p,pxd(p))} bawah VWAP ${fmt(vw,pxd(p))}: penjual kawal. Tunggu harga naik balik atas VWAP.`};
@@ -424,7 +429,7 @@ function detailBanner(){
   el.innerHTML = `<div class="ebox ${st.k}"><div class="head">${st.head}</div><div class="why">${st.why}</div></div>`;
   const pl = $("#planLbl"); if (pl) { pl.textContent = {go:"ENTRY SEKARANG",wait:"TUNGGU",no:"ELAK",off:"MARKET TUTUP"}[st.k]; pl.style.color = {go:"var(--buy)",wait:"var(--warn)",no:"var(--sell)",off:"var(--mute)"}[st.k]; }
 }
-setInterval(() => { renderEntryNow(); detailBanner(); if (filt==="go"||filt==="pull") renderList(); renderEstBadges(); }, 3000);
+setInterval(() => { renderNight(); renderEntryNow(); detailBanner(); if (filt==="go"||filt==="pull") renderList(); renderEstBadges(); }, 3000);
 function renderEstBadges(){
   if (!S) return;
   document.querySelectorAll("[data-est]").forEach(el => {
@@ -550,11 +555,37 @@ async function loadBacktest(){
   } catch(e) {}
 }
 
+
+/* ---------- Night market ---------- */
+function renderNight(){
+  if (!S) return;
+  const ses = session()[0], wrap = $("#nightWrap");
+  if (ses === "BUKA") { wrap.style.display = "none"; return; }
+  wrap.style.display = "";
+  const by = Object.fromEntries(S.saham.map(x => [x.ticker, x]));
+  const rows = (S.night||[]).map(t => by[t]).filter(r => r && r.ext);
+  $("#nightTag").textContent = ses === "PRE-MARKET" ? "pre-market · 5:00-10:30 mlm MY" : ses === "AFTER-HOURS" ? "after-hours · 5:00-9:00 pagi MY" : "overnight · data after-hours terakhir";
+  const note = ses === "OVERNIGHT" || ses === "TUTUP"
+    ? `<div class="glass card sub" style="margin-bottom:8px">Sesi overnight (9 pagi-5 petang MY) tiada data percuma. Senarai bawah ialah penggerak <b>after-hours</b> terakhir. Untuk graf overnight live, tekan butang TradingView pada saham.</div>` : "";
+  const warn = `<div class="sub" style="margin:2px 2px 10px">⚠️ Luar waktu = volume nipis & spread lebar. Guna <b>limit order</b> sahaja. Signal ENTRY hanya keluar masa market buka.</div>`;
+  $("#night").innerHTML = note + (rows.length ? rows.map(r => {
+    const e = r.ext, p = live[r.ticker]?.p ?? e.harga, chg = e.asas ? (p/e.asas - 1)*100 : e["ubah%"], d = pxd(p);
+    return `<div class="glass ncard" data-t="${esc(r.ticker)}">
+      <div><span class="tk" style="font-size:15px">${esc(r.ticker)}</span> <span class="ntag">${e.sesi}</span>
+        <div class="sub">${esc(r.nama).slice(0,28)}</div>
+        <div class="sub mono">Vol ${(e.vol/1000).toFixed(0)}K · H ${fmt(e.hi,d)} · L ${fmt(e.lo,d)} · tutup ${fmt(e.asas,d)}</div></div>
+      <div style="text-align:right"><div class="mono" style="font-weight:800;font-size:17px" data-lp="${esc(r.ticker)}">$${fmt(p,d)}</div>
+        <div style="font-size:15px;font-weight:700">${pct(chg)}</div>
+        <a class="sub" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(r.ticker)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📈 TradingView</a></div>
+    </div>`; }).join("") + warn
+    : `<div class="glass card sub">Belum ada pergerakan luar waktu yang ketara.</div>`);
+}
+
 /* ---------- Muat data ---------- */
 async function load(){
   try{
     S = await fetch(`data/summary.json?t=${Date.now()}`).then(r=>r.json());
-    renderTop(); renderList(); renderJournal(); renderEntryNow(); renderEstBadges(); liveSubscribe(); paintLive(true);
+    renderTop(); renderNight(); renderList(); renderJournal(); renderEntryNow(); renderEstBadges(); liveSubscribe(); paintLive(true);
   }catch(e){ $("#list").innerHTML = `<div class="glass empty">Data belum ada. Scan pertama sedang dijana…</div>`; }
 }
 $("#filters").onclick = e => { const b=e.target.closest("button"); if(!b) return;

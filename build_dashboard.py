@@ -37,9 +37,9 @@ TIMEFRAMES = {
 }
 
 
-def download(tickers, interval, period):
+def download(tickers, interval, period, prepost=False):
     df = yf.download(tickers, period=period, interval=interval, group_by="ticker",
-                     auto_adjust=True, progress=False, threads=True, prepost=False)
+                     auto_adjust=True, progress=False, threads=True, prepost=prepost)
     out = {}
     for t in tickers:
         try:
@@ -264,6 +264,57 @@ def apply_bm(news_by_ticker, cache):
             n["ringkas"] = cache.get(n["ringkas"], n["ringkas"])
 
 
+def us_session(now_ny=None):
+    now_ny = now_ny or pd.Timestamp.now(tz="America/New_York")
+    hm = now_ny.hour * 100 + now_ny.minute
+    if now_ny.weekday() >= 5:
+        return "TUTUP"
+    if 400 <= hm < 930:
+        return "PRE"
+    if 930 <= hm < 1600:
+        return "BUKA"
+    if 1600 <= hm < 2000:
+        return "AFTER"
+    return "OVERNIGHT"
+
+
+def regular_only(d):
+    if d is None or not len(d):
+        return d
+    d = to_ny(d)
+    hm = d.index.hour * 100 + d.index.minute
+    return d[(hm >= 930) & (hm < 1600)]
+
+
+def ext_stats(d5, daily):
+    """Statistik pre-market / after-hours dari candle 5m (prepost)."""
+    if d5 is None or not len(d5) or daily is None or len(daily) < 2:
+        return None
+    d = to_ny(d5)
+    last_t = d.index[-1]
+    hm = last_t.hour * 100 + last_t.minute
+    today = last_t.date()
+    dly = to_ny(daily) if daily.index.tz is not None else daily
+    dates = [i.date() for i in dly.index]
+    if hm >= 1600:      # after-hours: banding dengan tutup hari ini
+        sesi = "AFTER"
+        base = float(dly["Close"].iloc[dates.index(today)]) if today in dates else float(dly["Close"].iloc[-1])
+        part = d[(d.index.date == today) & ((d.index.hour * 100 + d.index.minute) >= 1600)]
+    elif hm < 930:      # pre-market: banding dengan tutup semalam
+        sesi = "PRE"
+        prev = [i for i, x in enumerate(dates) if x < today]
+        base = float(dly["Close"].iloc[prev[-1]]) if prev else float(dly["Close"].iloc[-1])
+        part = d[(d.index.date == today) & ((d.index.hour * 100 + d.index.minute) < 930)]
+    else:
+        return None
+    if not len(part):
+        return None
+    px = float(part["Close"].iloc[-1])
+    return {"sesi": sesi, "harga": round(px, 4), "ubah%": round((px / base - 1) * 100, 2),
+            "vol": int(part["Volume"].sum()), "hi": round(float(part["High"].max()), 4),
+            "lo": round(float(part["Low"].min()), 4), "masa": str(last_t), "asas": round(base, 4)}
+
+
 def market_mood(daily):
     chips = []
     for t in MOOD:
@@ -418,7 +469,7 @@ def main():
     for tf, (interval, period, rs) in TIMEFRAMES.items():
         print(f"[data] {tf} ...")
         dl = tickers + (MOOD if tf == "1H" else [])
-        data = download(dl, interval, period)
+        data = download(dl, interval, period, prepost=tf in ("1m", "5m", "15m"))
         if tf == "1H":
             raw_daily = data
         if tf == "5m":
@@ -449,7 +500,8 @@ def main():
         tfs = per[t]
         if not tfs.get("1H"):
             continue
-        stats = day_stats(raw_daily.get(t), raw_5m.get(t))
+        stats = day_stats(raw_daily.get(t), regular_only(raw_5m.get(t)))
+        ext = ext_stats(raw_5m.get(t), raw_daily.get(t))
         checks, conf = setup_checklist(tfs, stats)
         notes = make_notes(t, tfs, stats, conf, mood)
         ok, _, sekatan, _ = rules.evaluate(rule_ctx(tfs, stats, mood), strict=True)
@@ -462,7 +514,7 @@ def main():
             "ticker": t, "nama": meta[t].get("nama", t), "sektor": meta[t].get("sektor", ""),
             "harga": stats.get("harga") or m["harga"], "ubah%": stats.get("ubah%") or 0,
             "gap%": stats.get("gap%"), "rvol": stats.get("rvol"), "vol_hari": stats.get("vol_hari"),
-            "hi": stats.get("hi"), "lo": stats.get("lo"),
+            "hi": stats.get("hi"), "lo": stats.get("lo"), "ext": ext,
             "signal": {k: v["signal"] for k, v in tfs.items()},
             "keyakinan": conf, "tahap": m.get("tahap"),
             "spark": [c[4] for c in tfs["1H"]["candles"][-30:]],
@@ -499,6 +551,9 @@ def main():
     summary = {
         "dikemaskini": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "mood": mood,
+        "sesi": us_session(),
+        "night": [r["ticker"] for r in sorted([r for r in rows if r.get("ext") and r["ext"]["vol"] >= C.NIGHT_MIN_VOL],
+                        key=lambda r: abs(r["ext"]["ubah%"]) * (1 + min(r["ext"]["vol"] / 1e6, 5)), reverse=True)[:10]],
         "tetapan": {"harga": [C.MIN_PRICE, C.MAX_PRICE], "min_vol": C.MIN_AVG_VOLUME, "setup_tf": C.SETUP_TF},
         "trending": [r["ticker"] for r in trending],
         "jurnal": journal_stats(journal),
