@@ -1,0 +1,29 @@
+name: Uji Top Gainers
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Uji
+        run: |
+          python - <<'PY'
+          import json, yfinance as yf
+          from yfinance import EquityQuery as Q
+          import gainers, build_dashboard as B
+          q = gainers._screen("dayvolume", 5)
+          print("contoh quote keys:", sorted(q[0].keys()) if q else "KOSONG")
+          for r in q[:5]:
+              print(r.get("symbol"), r.get("regularMarketPrice"), r.get("preMarketPrice"), r.get("preMarketChangePercent"))
+          sesi = B.us_session()
+          print("sesi", sesi)
+          mv = gainers.movers(sesi, B.download)
+          print("movers top 25:", [(s, m["naik%"], m["vol"], m["harga"]) for s, m in mv[:25]])
+          print("HASIL:", [(g["ticker"], g["gainer"]["naik%"]) for g in gainers.get_gainers(sesi, B.download)])
+          PY
